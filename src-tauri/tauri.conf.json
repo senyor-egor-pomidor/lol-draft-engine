@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.schema.org/tauri-v2",
+  "productName": "LoL Draft Engine",
+  "version": "1.0.0",
+  "identifier": "com.loldraftengine.app",
+  "build": {
+    "beforeDevCommand": "npm.cmd run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm.cmd run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "LoL Draft Engine",
+        "width": 580,
+        "height": 920,
+        "minWidth": 500,
+        "minHeight": 740,
+        "resizable": true,
+        "decorations": false,
+        "transparent": false,
+        "alwaysOnTop": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "nsis",
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

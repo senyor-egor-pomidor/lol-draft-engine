@@ -13,14 +13,20 @@ import { AnalyticsView } from "../../components/AnalyticsView";
 import { Champ, DraftColumns, RoleBar } from "../../components/ChampIcons";
 
 export function ClashTab() {
-  const { th, ver, catalog, pool, allChamps, opggMatchups, opggGames, fetchOpggForEnemy } =
+  const { isDemo, th, ver, catalog, pool, allChamps, opggMatchups, opggGames, opggMatchupKey, fetchOpggForEnemy } =
     useAppContext();
 
   const [clashPage, setClashPage] = useState<"SCOUT" | "DRAFT">("SCOUT");
   const [clashRole, setClashRole] = useState<RoleId>("MID");
-  const [clashEnemies, setClashEnemies] = useState<(string | null)[]>([null, null, null, null, null]);
-  const [clashAllies, setClashAllies] = useState<(string | null)[]>([null, null, null, null, null]);
-  const [clashBans, setClashBans] = useState<string[]>([]);
+  const [clashEnemies, setClashEnemies] = useState<(string | null)[]>(() =>
+    isDemo ? ["Darius", "Khazix", "Ahri", "Kaisa", null] : [null, null, null, null, null]
+  );
+  const [clashAllies, setClashAllies] = useState<(string | null)[]>(() =>
+    isDemo ? ["Ornn", "JarvanIV", null, "Jinx", "Lulu"] : [null, null, null, null, null]
+  );
+  const [clashBans, setClashBans] = useState<string[]>(() =>
+    isDemo ? ["Sylas", "Viego", "Thresh", "Caitlyn", "Aatrox", "LeeSin"] : []
+  );
   const [clashPicker, setClashPicker] = useState<
     { side: "ally" | "enemy" | "ban" | "scout"; idx: number; champIdx?: number } | null
   >(null);
@@ -31,7 +37,53 @@ export function ClashTab() {
   const [clashScanMsg, setClashScanMsg] = useState<string | null>(null);
   const [clashMatchPopup, setClashMatchPopup] = useState<{ matches: string[]; colIdx: number } | null>(null);
   const [clashScoutPlayers, setClashScoutPlayers] = useState<ClashScoutPlayer[]>(() =>
-    ROLES.map((r) => ({ role: r.id, rank: "GOLD" as RankTier, champs: [] }))
+    isDemo
+      ? [
+          {
+            role: "TOP",
+            name: "krotan#EUNE",
+            rank: "DIAMOND",
+            champs: [
+              { id: "Fiora", masteryK: 295, wrPct: 59, games: 24, kda: 4.1, inRanked: true, inMastery: true },
+              { id: "Mordekaiser", masteryK: 640, wrPct: 0, games: 0, inRanked: false, inMastery: true },
+            ],
+          },
+          {
+            role: "JGL",
+            name: "Tafek#EUNE",
+            rank: "MASTER",
+            champs: [
+              { id: "Viego", masteryK: 472, wrPct: 62, games: 31, kda: 4.8, inRanked: true, inMastery: true },
+              { id: "Khazix", masteryK: 185, wrPct: 56, games: 14, kda: 4.2, inRanked: true, inMastery: false },
+            ],
+          },
+          {
+            role: "MID",
+            name: "Nori#EUNE",
+            rank: "DIAMOND",
+            champs: [
+              { id: "Ahri", masteryK: 310, wrPct: 57, games: 22, kda: 4.5, inRanked: true, inMastery: true },
+              { id: "Sylas", masteryK: 140, wrPct: 54, games: 12, kda: 3.4, inRanked: true, inMastery: false },
+            ],
+          },
+          {
+            role: "BOT",
+            name: "Timbered#EUNE",
+            rank: "EMERALD",
+            champs: [
+              { id: "Kaisa", masteryK: 291, wrPct: 58, games: 48, kda: 3.9, inRanked: true, inMastery: true },
+            ],
+          },
+          {
+            role: "SUP",
+            name: "hanahake#EUNE",
+            rank: "PLAT",
+            champs: [
+              { id: "Lux", masteryK: 194, wrPct: 55, games: 19, kda: 4.4, inRanked: true, inMastery: true },
+            ],
+          },
+        ]
+      : ROLES.map((r) => ({ role: r.id, rank: "GOLD" as RankTier, champs: [] }))
   );
   const [lobbyText, setLobbyText] = useState("");
   const [showLobbyInput, setShowLobbyInput] = useState(false);
@@ -111,13 +163,14 @@ export function ClashTab() {
 
   const clashPickerList = useMemo(() => {
     const q = clashSearch.trim().toLowerCase();
-    if (!q) return allChamps;
-    return allChamps.filter((c) => c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-  }, [allChamps, clashSearch]);
+    const unavailable = clashPicker?.side === "scout" ? new Set() : new Set([...clashAllies, ...clashEnemies, ...clashBans]);
+    return allChamps.filter((c) => !unavailable.has(c.id) && (c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)));
+  }, [allChamps, clashSearch, clashPicker, clashAllies, clashEnemies, clashBans]);
 
   const pickClash = (id: string | null) => {
     if (!clashPicker) return;
     const { side, idx, champIdx } = clashPicker;
+    if (id && side !== "scout" && (clashAllies.includes(id) || clashEnemies.includes(id) || clashBans.includes(id))) return;
     if (side === "ally") {
       setClashAllies((p) => {
         const n = [...p];
@@ -149,9 +202,9 @@ export function ClashTab() {
           if (id) {
             const cSlot = champIdx ?? nextChamps.length;
             if (cSlot < nextChamps.length) {
-              nextChamps[cSlot] = { ...nextChamps[cSlot], id };
+              nextChamps[cSlot] = nextChamps[cSlot].id === id ? nextChamps[cSlot] : { id, masteryK: 0, wrPct: 0 };
             } else {
-              nextChamps.push({ id, masteryK: 150, wrPct: 55, inMastery: true, inRanked: false });
+              nextChamps.push({ id, masteryK: 0, wrPct: 0 });
             }
           } else if (champIdx !== undefined && champIdx < nextChamps.length) {
             nextChamps.splice(champIdx, 1);
@@ -265,7 +318,7 @@ export function ClashTab() {
               : pl.rank;
 
           const existing = [...pl.champs];
-          rowYs.forEach((ry, rIdx) => {
+          rowYs.forEach((ry) => {
             const sx = Math.max(0, Math.round(colChampX[cIdx] * img.naturalWidth - box / 2));
             const sy = Math.max(0, Math.round(ry * img.naturalHeight - box / 2));
             const m = matchPatchFromCanvas(ctx, sx, sy, box, box)[0];
@@ -277,22 +330,18 @@ export function ClashTab() {
                 existing[foundIdx] = {
                   ...existing[foundIdx],
                   inMastery: true,
-                  masteryK: Math.max(existing[foundIdx].masteryK, 260 - rIdx * 55),
                 };
               } else {
                 existing[foundIdx] = {
                   ...existing[foundIdx],
                   inRanked: true,
-                  wrPct: 58 - rIdx * 3,
-                  games: 15 - rIdx * 5,
-                  kda: Number((4.6 - rIdx * 0.7).toFixed(1)),
                 };
               }
             } else if (existing.length < 6) {
               if (mode === "mastery") {
                 existing.push({
                   id: m,
-                  masteryK: 260 - rIdx * 55,
+                  masteryK: 0,
                   wrPct: 0,
                   games: 0,
                   inRanked: false,
@@ -302,9 +351,8 @@ export function ClashTab() {
                 existing.push({
                   id: m,
                   masteryK: 0,
-                  wrPct: 58 - rIdx * 3,
-                  games: 15 - rIdx * 5,
-                  kda: Number((4.6 - rIdx * 0.7).toFixed(1)),
+                  wrPct: 0,
+                  games: 0,
                   inRanked: true,
                   inMastery: false,
                 });
@@ -314,7 +362,7 @@ export function ClashTab() {
           return { ...pl, rank: detectedRank, champs: existing };
         })
       );
-      setClashScanMsg("Готово! Проверь ранги и чемпионов ниже.");
+      setClashScanMsg("Проверь распознанные ранги и портреты. Мастерство можно указать вручную. WR, KDA и число игр из изображения не извлекаются.");
       setTimeout(() => setClashScanMsg(null), 4000);
     };
     img.src = srcImg;
@@ -340,13 +388,13 @@ export function ClashTab() {
         phase: curLaneEnemyId ? "COUNTER" : "BLIND",
         allies: clashAllies,
         enemies: clashEnemies,
-        liveMatchups: opggMatchups,
-        liveMatchupGames: opggGames,
+        liveMatchups: opggMatchupKey === `${curLaneEnemyId}:${clashRole}` ? opggMatchups : undefined,
+        liveMatchupGames: opggMatchupKey === `${curLaneEnemyId}:${clashRole}` ? opggGames : undefined,
         bannedIds: new Set(clashBans),
         userPool: pool,
         catalog,
       }),
-    [clashRole, curLaneEnemyId, clashAllies, clashEnemies, opggMatchups, opggGames, clashBans, pool, catalog]
+    [clashRole, curLaneEnemyId, clashAllies, clashEnemies, opggMatchups, opggGames, opggMatchupKey, clashBans, pool, catalog]
   );
 
   const myClashPickId = clashAllies[ROLES.find((r) => r.id === clashRole)!.idx];
@@ -481,7 +529,7 @@ export function ClashTab() {
                 onClick={() => clashFileRef.current?.click()}
                 className={`w-full py-3 px-4 rounded-xl border border-dashed ${th.borderStrong} ${th.insetBg} flex items-center justify-center gap-2 text-[13px] font-bold ${th.muted} hover:opacity-85 cursor-pointer`}
               >
-                <ImagePlus className="w-4 h-4" /> 1. Вставить скрин Ranked (Ранги и WR, Ctrl+V)
+                <ImagePlus className="w-4 h-4" /> 1. Вставить скрин Ranked (Ранги и портреты, Ctrl+V)
               </button>
             )}
 
@@ -526,7 +574,7 @@ export function ClashTab() {
                 onClick={() => clashMasteryFileRef.current?.click()}
                 className={`w-full py-3 px-4 rounded-xl border border-dashed ${th.borderStrong} ${th.insetBg} flex items-center justify-center gap-2 text-[13px] font-bold ${th.muted} hover:opacity-85 cursor-pointer`}
               >
-                <ImagePlus className="w-4 h-4" /> 2. Вставить скрин Mastery (Мастерки / Очки)
+                <ImagePlus className="w-4 h-4" /> 2. Вставить скрин Mastery (Портреты)
               </button>
             )}
           </div>
@@ -593,7 +641,7 @@ export function ClashTab() {
                                 ...pl,
                                 champs: pl.champs.some((c) => c.id === mid)
                                   ? pl.champs
-                                  : [...pl.champs, { id: mid, masteryK: 160, wrPct: 55, inMastery: true }].slice(0, 6),
+                                  : [...pl.champs, { id: mid, masteryK: 0, wrPct: 0 }].slice(0, 6),
                               }
                             : pl
                         )

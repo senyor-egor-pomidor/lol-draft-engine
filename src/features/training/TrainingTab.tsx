@@ -11,17 +11,26 @@ import { getRuneTreeStyle } from "../../types/app";
 import { Champ, DraftColumns, Item, RoleBar, Spell } from "../../components/ChampIcons";
 
 export function TrainingTab() {
-  const { th, ver, catalog, pool, allChamps } = useAppContext();
+  const { isDemo, th, ver, catalog, pool, allChamps } = useAppContext();
 
   const [trainRole, setTrainRole] = useState<RoleId>("MID");
-  const [trainStage, setTrainStage] = useState<TrainStage>("RANDOM");
+  const [trainStage, setTrainStage] = useState<TrainStage>(isDemo ? "LAST" : "RANDOM");
   const [trainScenario, setTrainScenario] = useState<{
     actualStage: Exclude<TrainStage, "RANDOM">;
     allies: (string | null)[];
     enemies: (string | null)[];
     desc: string;
-  } | null>(null);
-  const [trainUserPick, setTrainUserPick] = useState<string | null>(null);
+  } | null>(() =>
+    isDemo
+      ? {
+          actualStage: "LAST",
+          allies: ["Ornn", "Viego", null, "Jinx", "Thresh"],
+          enemies: ["Darius", "LeeSin", "Ahri", "Caitlyn", "Lulu"],
+          desc: "Ласт пик (R5): все враги видны, закрой линию и усиль команду!",
+        }
+      : null
+  );
+  const [trainUserPick, setTrainUserPick] = useState<string | null>(isDemo ? "Sylas" : null);
   const [trainSearch, setTrainSearch] = useState("");
 
   useEffect(() => {
@@ -180,7 +189,7 @@ export function TrainingTab() {
                 <Champ id={trainUserPick} ver={ver} size={52} round={12} />
                 <div>
                   <div className={`text-[12px] font-extrabold uppercase ${th.accentText}`}>
-                    Твой выбор: {userGrade}
+                    Оценка по модели: {userGrade}
                   </div>
                   <div className={`text-[17px] font-extrabold ${th.text}`}>
                     {catalog?.byId[trainUserPick]?.name || trainUserPick}
@@ -202,7 +211,7 @@ export function TrainingTab() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <div className={`p-3 rounded-xl ${th.insetBg} border ${th.border}`}>
+              {trainAnalytics.card1 && <div className={`p-3 rounded-xl ${th.insetBg} border ${th.border}`}>
                 <div className={`text-[11px] font-extrabold uppercase ${th.accentText} mb-1`}>
                   {trainEnemy ? "Лучший контрпик" : "Лучший Blind-пик"}
                 </div>
@@ -217,8 +226,8 @@ export function TrainingTab() {
                     </div>
                   </div>
                 </div>
-              </div>
-              <div className={`p-3 rounded-xl ${th.insetBg} border ${th.border}`}>
+              </div>}
+              {trainAnalytics.card2 && <div className={`p-3 rounded-xl ${th.insetBg} border ${th.border}`}>
                 <div className={`text-[11px] font-extrabold uppercase ${th.allyColor} mb-1`}>
                   Лучше в драфт тимы
                 </div>
@@ -233,8 +242,9 @@ export function TrainingTab() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </div>}
             </div>
+            {!trainAnalytics.card1 && <p role="status">Для этой роли нет доступных рекомендаций.</p>}
           </div>
 
           {userPlan && (

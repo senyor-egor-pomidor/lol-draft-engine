@@ -47,15 +47,15 @@ export function AnalyticsView({
   showAlt,
   setShowAlt,
 }: AnalyticsViewProps) {
-  const { th, themeId, ver, lcu, catalog, pool } = useAppContext();
+  const { isDemo, th, themeId, ver, lcu, catalog, pool } = useAppContext();
 
   const [selCard, setSelCard] = useState<1 | 2>(1);
   const [expandedSection, setExpandedSection] = useState<"lane" | "team" | null>(null);
   const [customBuildChampId, setCustomBuildChampId] = useState<string | null>(null);
-  const [showFightPlan, setShowFightPlan] = useState(false);
+  const [showFightPlan, setShowFightPlan] = useState(isDemo);
 
   const curRoleLabel = ROLES.find((r) => r.id === curRole)!.label;
-  const activeRec = selCard === 1 ? analytics.card1 : analytics.card2;
+  const activeRec = selCard === 1 ? analytics.card1 : analytics.card2 ?? analytics.card1;
 
   const customChamp = useMemo(
     () => (customBuildChampId ? resolveChampProfile(customBuildChampId, catalog, pool) : null),
@@ -124,7 +124,7 @@ export function AnalyticsView({
       <div className={`${th.cardBg} rounded-2xl p-4 border ${th.border}`}>
         <div className="flex items-center justify-between mb-2.5">
           <span className={`text-[15px] font-extrabold ${th.text} flex items-center gap-2`}>
-            <Swords className={`w-5 h-5 ${th.accentText}`} /> Баланс команды
+            <Swords className={`w-5 h-5 ${th.accentText}`} /> Оценка баланса команды
           </span>
           <div className="flex items-center gap-3 font-mono text-[14px] font-extrabold">
             <span className={analytics.missingAD ? th.enemyColor : "text-amber-600"}>
@@ -247,7 +247,7 @@ export function AnalyticsView({
 
           <div className="grid grid-cols-2 gap-3">
             {/* Card 1 */}
-            <div
+            {analytics.card1 && <div
               onClick={() => {
                 setSelCard(1);
                 setCustomBuildChampId(null);
@@ -312,10 +312,10 @@ export function AnalyticsView({
                   }`}
                 />
               </button>
-            </div>
+            </div>}
 
             {/* Card 2 */}
-            <div
+            {analytics.card2 && <div
               onClick={() => {
                 setSelCard(2);
                 setCustomBuildChampId(null);
@@ -378,8 +378,9 @@ export function AnalyticsView({
                   }`}
                 />
               </button>
-            </div>
+            </div>}
           </div>
+          {!analytics.card1 && <p role="status">Для этой роли нет доступных рекомендаций.</p>}
 
           {/* Expanded Pool Column */}
           {expandedSection && (

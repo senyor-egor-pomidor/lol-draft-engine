@@ -10,8 +10,6 @@ export function UpdaterModal() {
     setGithubRepo,
     updateInfo,
     checkUpdate,
-    installUpdate,
-    updatingApp,
   } = useAppContext();
 
   if (!updateModalOpen) return null;
@@ -27,7 +25,7 @@ export function UpdaterModal() {
       >
         <div className="flex items-center justify-between">
           <span className={`text-[16px] font-extrabold ${th.text} flex items-center gap-2`}>
-            <Download className={`w-5 h-5 ${th.accentText}`} /> Автообновление с GitHub
+            <Download className={`w-5 h-5 ${th.accentText}`} /> Проверка релизов GitHub
           </span>
           <button
             type="button"
@@ -39,8 +37,7 @@ export function UpdaterModal() {
         </div>
         <p className={`text-[13px] ${th.muted} leading-relaxed`}>
           Укажи свой репозиторий на GitHub (формат{" "}
-          <span className="font-mono font-bold">ник/репозиторий</span>). При выходе нового релиза
-          приложение само предложит обновиться.
+          <span className="font-mono font-bold">ник/репозиторий</span>). Приложение показывает информацию о доступном релизе.
         </p>
         <div className="flex gap-2">
           <input
@@ -67,14 +64,7 @@ export function UpdaterModal() {
                   Найдена новая версия: {updateInfo.latest_version} (текущая{" "}
                   {updateInfo.current_version})
                 </div>
-                <button
-                  type="button"
-                  disabled={updatingApp}
-                  onClick={installUpdate}
-                  className={`w-full py-2.5 rounded-xl font-extrabold cursor-pointer ${th.accent}`}
-                >
-                  {updatingApp ? "Скачиваю и перезапускаю..." : "Скачать и установить обновление"}
-                </button>
+                <p>Установка из приложения отключена до внедрения подписанных обновлений.</p>
               </div>
             ) : (
               <div className={th.text}>

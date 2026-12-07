@@ -1,11 +1,5 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::fs;
-use std::os::windows::process::CommandExt;
-use std::process::Command;
-
-const CREATE_NO_WINDOW: u32 = 0x08000000;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateInfo {
     pub has_update: bool,
@@ -134,41 +128,4 @@ pub async fn check_github_release(repo: &str) -> UpdateInfo {
         notes,
         error: None,
     }
-}
-
-pub async fn download_and_replace(download_url: &str) -> Result<(), String> {
-    let client = reqwest::Client::builder()
-        .user_agent("LoL-Draft-Engine-Updater")
-        .timeout(std::time::Duration::from_secs(60))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let bytes = client
-        .get(download_url)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let temp_dir = std::env::temp_dir();
-    let new_exe = temp_dir.join("lol-draft-engine-update.exe");
-    fs::write(&new_exe, &bytes).map_err(|e| e.to_string())?;
-
-    let script = format!(
-        "Start-Sleep -Seconds 2; Copy-Item -Force '{}' '{}'; Start-Process '{}'",
-        new_exe.display(),
-        current_exe.display(),
-        current_exe.display()
-    );
-
-    Command::new("powershell")
-        .creation_flags(CREATE_NO_WINDOW)
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
-        .spawn()
-        .map_err(|e| e.to_string())?;
-
-    Ok(())
 }

@@ -17,6 +17,7 @@ import { Champ, DraftColumns, RoleBar } from "../../components/ChampIcons";
 
 export function LiveTab() {
   const {
+    isDemo,
     th,
     ver,
     lcu,
@@ -27,18 +28,25 @@ export function LiveTab() {
     importMastery,
     opggMatchups,
     opggGames,
+    opggMatchupKey,
     fetchOpggForEnemy,
   } = useAppContext();
 
   const [liveRole, setLiveRole] = useState<RoleId>("MID");
   const [roleManual, setRoleManual] = useState(false);
-  const [livePhase, setLivePhase] = useState<PhaseId>("BLIND");
-  const [liveAllies, setLiveAllies] = useState<(string | null)[]>([null, null, null, null, null]);
-  const [liveEnemies, setLiveEnemies] = useState<(string | null)[]>([null, null, null, null, null]);
+  const [livePhase, setLivePhase] = useState<PhaseId>(isDemo ? "COUNTER" : "BLIND");
+  const [liveAllies, setLiveAllies] = useState<(string | null)[]>(() =>
+    isDemo ? ["Ornn", "LeeSin", null, "Jinx", "Thresh"] : [null, null, null, null, null]
+  );
+  const [liveEnemies, setLiveEnemies] = useState<(string | null)[]>(() =>
+    isDemo ? ["Darius", "Viego", "Ahri", "Caitlyn", "Lulu"] : [null, null, null, null, null]
+  );
   const [liveExtraEnemies, setLiveExtraEnemies] = useState<string[]>([]);
   const [enemyRoleOverrides, setEnemyRoleOverrides] = useState<Record<string, RoleId>>({});
   const [enemyEditSlot, setEnemyEditSlot] = useState<number | null>(null);
-  const [liveBans, setLiveBans] = useState<Set<string>>(new Set());
+  const [liveBans, setLiveBans] = useState<Set<string>>(() =>
+    isDemo ? new Set(["Zed", "Yasuo", "Aatrox", "Leona", "Khazix", "Syndra", "Yone", "Viktor", "Kaisa", "Blitzcrank"]) : new Set()
+  );
   const [lockedId, setLockedId] = useState<string | null>(null);
   const [showAlt, setShowAlt] = useState(false);
 
@@ -109,13 +117,13 @@ export function LiveTab() {
         allies: liveAllies,
         enemies: liveEnemies,
         extraEnemies: liveExtraEnemies,
-        liveMatchups: opggMatchups,
-        liveMatchupGames: opggGames,
+        liveMatchups: opggMatchupKey === `${curLaneEnemyId}:${liveRole}` ? opggMatchups : undefined,
+        liveMatchupGames: opggMatchupKey === `${curLaneEnemyId}:${liveRole}` ? opggGames : undefined,
         bannedIds: liveBans,
         userPool: pool,
         catalog,
       }),
-    [liveRole, livePhase, liveAllies, liveEnemies, liveExtraEnemies, opggMatchups, opggGames, liveBans, pool, catalog]
+    [liveRole, curLaneEnemyId, livePhase, liveAllies, liveEnemies, liveExtraEnemies, opggMatchups, opggGames, opggMatchupKey, liveBans, pool, catalog]
   );
 
   const locked = useMemo(

@@ -61,8 +61,8 @@ export interface DraftAnalytics {
   missingAD: boolean;
   laneEnemy: ChampProfile | null;
   smartBans: BanSuggestion[];
-  card1: RecommendationCard;
-  card2: RecommendationCard;
+  card1: RecommendationCard | undefined;
+  card2: RecommendationCard | undefined;
   allPoolRanked: RecommendationCard[];
   allTeamRanked: RecommendationCard[];
   getPlanForChampion: (champ: ChampProfile | null) => ChampionPlan | null;
@@ -473,11 +473,10 @@ export function computeDraftAnalytics({
       : poolCandidates.length === 1
       ? [...poolCandidates, ...metaCandidates]
       : metaCandidates;
-  const poolFallback =
-    candidates.length > 0 ? candidates : CHAMPIONS.filter((c) => c.roles.includes(myRole));
+
 
   // Card 1: Lane Priority (Blind or Counter) — adapts to revealed enemies even in Blind
-  const scoredLane: RecommendationCard[] = poolFallback.map((c) => {
+  const scoredLane: RecommendationCard[] = candidates.map((c) => {
     const inPool = userPool.has(c.id);
     const tierBonus = c.tier === "S+" ? 1.8 : c.tier === "S" ? 0.9 : 0;
 
@@ -528,11 +527,10 @@ export function computeDraftAnalytics({
         ...c.blindReasons,
       ].slice(0, 2);
 
-      const adjWR = Math.min(54.8, Math.max(48.2, Number((c.blindWR + (baseScore - c.blindScore) * 0.18).toFixed(1))));
       return {
         champ: c,
         score: baseScore + (inPool ? 25 : 0),
-        metric: `${adjWR}% Blind WR`,
+        metric: "Эвристика · слепой пик",
         reasons,
         inPool,
       };
@@ -552,9 +550,9 @@ export function computeDraftAnalytics({
       return {
         champ: c,
         score: adjustedWr + (inPool ? 25 : 0) + tierBonus * 0.5,
-        metric: `${adjustedWr.toFixed(1)}% WR (OP.GG)`,
+        metric: `OP.GG · заявленный WR ${opggWr.toFixed(1)}%`,
         reasons: [
-          opggGames && opggGames > 0 ? `OP.GG (${opggGames} игр)` : "Живые данные OP.GG",
+          opggGames && opggGames > 0 ? `OP.GG (${opggGames} игр)` : "Размер выборки неизвестен",
           c.cc >= 2 ? "Сетап под ганк" : "Сильный матчап",
         ],
         inPool,
@@ -566,7 +564,7 @@ export function computeDraftAnalytics({
       return {
         champ: c,
         score: matchup.wr + (inPool ? 25 : 0) + tierBonus * 0.5,
-        metric: matchup.metric,
+        metric: "Эвристика · локальный матчап",
         reasons: matchup.reasons,
         inPool,
       };
@@ -616,11 +614,10 @@ export function computeDraftAnalytics({
 
       matchupScore += traitDelta;
       reasons.push(c.cc >= 2 ? "Сетап под ганк" : c.heal ? "Сустейн на линии" : "Сильнее на 6 ур.");
-      const wr = Math.min(55.4, Math.max(47.8, Number((49.0 + (matchupScore - 45) * 0.34).toFixed(1))));
       return {
         champ: c,
         score: matchupScore + (inPool ? 25 : 0),
-        metric: `${wr}% WR vs ${laneEnemy.name}`,
+        metric: "Эвристика · контрпик",
         reasons: reasons.slice(0, 2),
         inPool,
       };
@@ -629,7 +626,7 @@ export function computeDraftAnalytics({
     return {
       champ: c,
       score: matchupScore + (inPool ? 25 : 0),
-      metric: `${c.blindWR.toFixed(1)}% Matchup WR`,
+      metric: "Эвристика · оценка линии",
       reasons: c.blindReasons,
       inPool,
     };
@@ -639,7 +636,7 @@ export function computeDraftAnalytics({
   const card1 = scoredLane[0];
 
   // Card 2: Team Fit & Synergy
-  const scoredTeam: RecommendationCard[] = poolFallback.map((c) => {
+  const scoredTeam: RecommendationCard[] = candidates.map((c) => {
     const inPool = userPool.has(c.id);
     let score = 50.0;
     const tags: string[] = [];
@@ -711,19 +708,18 @@ export function computeDraftAnalytics({
       ((teamHash % 26) - 10) * 0.14;
 
     const rawTeamScore = score + (c.blindScore - 75) * 0.12 + synergyDelta;
-    const teamWR = Math.min(56.4, Math.max(49.2, Number(rawTeamScore.toFixed(1))));
 
     return {
       champ: c,
       score: rawTeamScore + (inPool ? 10.0 : 0),
-      metric: `${teamWR}% Team WR`,
+      metric: "Эвристика · синергия",
       reasons: tags.slice(0, 2),
       inPool,
     };
   });
 
   scoredTeam.sort((a, b) => b.score - a.score);
-  const card2 = scoredTeam.find((item) => item.champ.id !== card1.champ.id) || scoredTeam[0];
+  const card2 = scoredTeam.find((item) => item.champ.id !== card1?.champ.id);
 
   // Smart Bans
   const banPool: BanSuggestion[] = [];
@@ -1003,19 +999,15 @@ export function computeClashBanPlan(
   const seen = new Set<string>();
 
   for (const p of players) {
-    const playerHasRankedGames = p.champs.some(
-      (x) => (x.inRanked ?? (x.wrPct > 0 && (x.games ?? 0) > 0)) && (x.games ?? 1) > 0
-    );
-
     for (const ch of p.champs) {
       if (!ch.id || pickedOrBannedIds.has(ch.id) || seen.has(ch.id)) continue;
-      seen.add(ch.id);
 
-      const games = ch.games ?? (ch.inRanked ? 10 : 0);
-      const kda = ch.kda ?? 3.0;
-      const inRanked = ch.inRanked ?? (ch.wrPct > 0 && games > 0);
-      const inMastery = ch.inMastery ?? ch.masteryK > 0;
-      const isLegacyOtp = inMastery && !inRanked && playerHasRankedGames;
+      const games = ch.games ?? 0;
+      const kda = ch.kda ?? 0;
+      const inRanked = ch.inRanked !== false && games > 0 && ch.wrPct > 0;
+      const inMastery = ch.inMastery !== false && ch.masteryK > 0;
+      if (!inRanked && !inMastery) continue;
+      seen.add(ch.id);
 
       // Sample-size confidence: 1-2 games in Ranked shouldn't outweigh a 500k+ OTP
       const conf = inRanked ? Math.min(1.0, games / 12) : 0;
@@ -1033,18 +1025,14 @@ export function computeClashBanPlan(
       // Overlap (both active in Ranked AND high Mastery) is the #1 Clash ban priority
       const overlapBonus = inRanked && inMastery ? 26 : 0;
 
-      let raw =
+      const raw =
         (18 + Math.max(formScore, otpScore) + Math.min(formScore, otpScore) * 0.35 + overlapBonus) *
         RANK_MULT[p.rank];
-      if (isLegacyOtp) {
-        raw *= 0.75;
-      }
 
       const parts: string[] = [RANK_LABEL[p.rank]];
       if (inRanked && inMastery) {
         parts.push("Мейн в форме (Ranked + Mastery)");
-      } else if (isLegacyOtp) {
-        parts.push(`Legacy ${ch.masteryK}k (0 игр в сезоне)`);
+
       } else if (inMastery && ch.masteryK >= 300) {
         parts.push(`OTP ${ch.masteryK}k pts`);
       } else if (inRanked && games >= 8 && ch.wrPct >= 54) {
@@ -1060,7 +1048,7 @@ export function computeClashBanPlan(
         rank: p.rank,
         threatScore: Math.round(raw),
         reason: parts.join(" • "),
-        isLegacyOtp,
+        isLegacyOtp: false,
       });
     }
   }

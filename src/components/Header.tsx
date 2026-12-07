@@ -26,6 +26,7 @@ export function Header() {
     lcu,
     lcuError,
     isLive,
+    isDemo,
     opggLiveActive,
     pool,
     pinned,
@@ -35,8 +36,6 @@ export function Header() {
     openRemoteModal,
     setUpdateModalOpen,
     updateInfo,
-    installUpdate,
-    updatingApp,
   } = useAppContext();
 
   const [themePickerOpen, setThemePickerOpen] = useState(false);
@@ -187,7 +186,8 @@ export function Header() {
           <div className="flex items-center gap-1.5 shrink-0">
             <span
               title={
-                lcuError
+                isDemo ? "Учебный сценарий с примером состояния клиента"
+                  : lcuError
                   ? "LCU: ошибка опроса клиента"
                   : lcu.connected
                   ? "LCU: клиент LoL подключён"
@@ -200,12 +200,13 @@ export function Header() {
                   lcuError ? "bg-rose-500" : lcu.connected ? "bg-emerald-500" : "bg-amber-400"
                 }`}
               />
-              LCU
+              {isDemo ? "Демо LCU" : "LCU"}
             </span>
             <span
               title={
-                opggLiveActive
-                  ? "OP.GG: используются живые данные матчапов"
+                isDemo ? "Рекомендации рассчитаны по локальным правилам"
+                  : opggLiveActive
+                  ? "OP.GG: получен ответ поставщика"
                   : "OP.GG: локальный фоллбэк (офлайн или нет матчапа)"
               }
               className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border flex items-center gap-1 ${th.insetBg} ${th.border}`}
@@ -215,16 +216,16 @@ export function Header() {
                   opggLiveActive ? "bg-emerald-500" : "bg-amber-400/70"
                 }`}
               />
-              OP.GG
+              {isDemo ? "Эвристика" : "OP.GG"}
             </span>
           </div>
           {updateInfo?.has_update && updateInfo.download_url && (
             <button
               type="button"
-              onClick={installUpdate}
+              onClick={() => setUpdateModalOpen(true)}
               className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer shrink-0"
             >
-              {updatingApp ? "Обновление..." : `Обновить до ${updateInfo.latest_version}`}
+              Релиз {updateInfo.latest_version}
             </button>
           )}
           {lcu.champ_select?.is_my_turn && (

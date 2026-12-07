@@ -11,7 +11,6 @@ import {
 } from "../data/champions";
 import {
   LcuSnapshot,
-  RemoteInfo,
   THEMES,
   TabId,
   ThemeId,
@@ -43,6 +42,7 @@ function loadTheme(): ThemeId {
 }
 
 interface AppContextValue {
+  isDemo: boolean;
   catalog: DdragonCatalog | null;
   ver: string;
   allChamps: DdragonChampInfo[];
@@ -64,7 +64,6 @@ interface AppContextValue {
   close: () => void;
   remoteModalOpen: boolean;
   setRemoteModalOpen: (v: boolean) => void;
-  remoteInfo: RemoteInfo | null;
   openRemoteModal: () => void;
   updateModalOpen: boolean;
   setUpdateModalOpen: (v: boolean) => void;
@@ -72,17 +71,57 @@ interface AppContextValue {
   setGithubRepo: (r: string) => void;
   updateInfo: UpdateInfo | null;
   checkUpdate: () => void;
-  installUpdate: () => void;
-  updatingApp: boolean;
   opggMatchups: Record<string, number>;
   opggGames: Record<string, number>;
   opggLiveActive: boolean;
+  opggMatchupKey: string | null;
   fetchOpggForEnemy: (enemyId: string | null, role: RoleId) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+const DEMO_POOL = new Set([
+  "Ahri", "Orianna", "Sylas", "Syndra", "Viktor", "Yasuo", "Yone", "Zed",
+  "Jinx", "Caitlyn", "Kaisa", "Ornn", "Darius", "Thresh", "Lulu", "LeeSin",
+]);
+
+const DEMO_LCU: LcuSnapshot = {
+  connected: true,
+  summoner_name: "senyor#EUNE",
+  gameflow_phase: "ChampSelect",
+  top_mastery_ids: [517, 103, 61, 134, 157, 222, 412, 51],
+  champ_select: {
+    timer_phase: "BAN_PICK",
+    is_ban_phase: false,
+    is_my_turn: true,
+    my_action_type: "pick",
+    time_left_ms: 24000,
+    local_player_cell_id: 2,
+    my_team: [
+      { cell_id: 0, champion_id: 516, champion_pick_intent: 0, assigned_position: "top" },
+      { cell_id: 1, champion_id: 64, champion_pick_intent: 0, assigned_position: "jungle" },
+      { cell_id: 2, champion_id: 0, champion_pick_intent: 517, assigned_position: "middle" },
+      { cell_id: 3, champion_id: 222, champion_pick_intent: 0, assigned_position: "bottom" },
+      { cell_id: 4, champion_id: 412, champion_pick_intent: 0, assigned_position: "utility" },
+    ],
+    their_team: [
+      { cell_id: 5, champion_id: 122, champion_pick_intent: 0, assigned_position: "" },
+      { cell_id: 6, champion_id: 234, champion_pick_intent: 0, assigned_position: "" },
+      { cell_id: 7, champion_id: 103, champion_pick_intent: 0, assigned_position: "" },
+      { cell_id: 8, champion_id: 51, champion_pick_intent: 0, assigned_position: "" },
+      { cell_id: 9, champion_id: 117, champion_pick_intent: 0, assigned_position: "" },
+    ],
+    my_bans: [238, 157, 266, 89, 121],
+    their_bans: [134, 777, 112, 145, 53],
+  },
+};
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const isDemo = useMemo(
+    () => new URLSearchParams(window.location.search).get("demo") === "1",
+    []
+  );
+
   const [catalog, setCatalog] = useState<DdragonCatalog | null>(null);
   const ver = catalog?.version || DEFAULT_DDRAGON_VER;
 
@@ -91,29 +130,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [tab, setTab] = useState<TabId>("LIVE");
   const [pinned, setPinned] = useState(false);
 
-  const [lcu, setLcu] = useState<LcuSnapshot>({
-    connected: false,
-    summoner_name: null,
-    gameflow_phase: "Disconnected",
-    top_mastery_ids: [],
-    champ_select: null,
-  });
+  const [lcu, setLcu] = useState<LcuSnapshot>(() =>
+    isDemo
+      ? DEMO_LCU
+      : {
+          connected: false,
+          summoner_name: null,
+          gameflow_phase: "Disconnected",
+          top_mastery_ids: [],
+          champ_select: null,
+        }
+  );
   const [lcuError, setLcuError] = useState(false);
 
-  const [pool, setPool] = useState<Set<string>>(loadPool);
+  const [pool, setPool] = useState<Set<string>>(() => (isDemo ? DEMO_POOL : loadPool()));
   const [seeded, setSeeded] = useState(false);
 
   const [remoteModalOpen, setRemoteModalOpen] = useState(false);
-  const [remoteInfo, setRemoteInfo] = useState<RemoteInfo | null>(null);
 
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [githubRepo, setGithubRepoState] = useState(() => localStorage.getItem(REPO_KEY) || "");
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const [updatingApp, setUpdatingApp] = useState(false);
 
   const [opggMatchups, setOpggMatchups] = useState<Record<string, number>>({});
   const [opggGames, setOpggGames] = useState<Record<string, number>>({});
   const [opggLiveActive, setOpggLiveActive] = useState(false);
+  const [opggMatchupKey, setOpggMatchupKey] = useState<string | null>(null);
+  const opggRequestRef = useRef(0);
   const opggCacheRef = useRef<
     Record<string, { counters: Record<string, number>; games: Record<string, number> }>
   >({});
@@ -135,15 +178,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!catalog) return;
-    invoke("sync_remote_catalog", {
-      version: ver,
-      poolIds: [...pool],
-      champions: catalog.list.map((c) => ({ key: c.key, id: c.id, name: c.name })),
-    }).catch(() => {});
-  }, [catalog, ver, pool]);
-
-  useEffect(() => {
     if (!githubRepo.includes("/")) return;
     invoke<UpdateInfo>("check_github_update", { repo: githubRepo })
       .then((res) => {
@@ -153,6 +187,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [githubRepo]);
 
   useEffect(() => {
+    if (isDemo) return;
     let on = true;
     const p = async () => {
       try {
@@ -171,7 +206,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       on = false;
       clearInterval(t);
     };
-  }, []);
+  }, [isDemo]);
 
   useEffect(() => {
     if (!seeded && pool.size === 0 && lcu.top_mastery_ids.length > 0 && catalog) {
@@ -235,14 +270,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch { /* */ }
   }, []);
 
-  const openRemoteModal = useCallback(() => {
-    invoke<RemoteInfo>("get_remote_info")
-      .then((info) => {
-        setRemoteInfo(info);
-        setRemoteModalOpen(true);
-      })
-      .catch(() => setRemoteModalOpen(true));
-  }, []);
+  const openRemoteModal = useCallback(() => setRemoteModalOpen(true), []);
 
   const checkUpdate = useCallback(() => {
     invoke<UpdateInfo>("check_github_update", { repo: githubRepo })
@@ -250,66 +278,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [githubRepo]);
 
-  const installUpdate = useCallback(() => {
-    if (!updateInfo?.download_url) return;
-    setUpdatingApp(true);
-    invoke("install_github_update", { url: updateInfo.download_url }).catch(() =>
-      setUpdatingApp(false)
-    );
-  }, [updateInfo]);
-
-  const fetchOpggForEnemy = useCallback((enemyId: string | null, role: RoleId) => {
-    if (!enemyId) {
-      setOpggMatchups({});
-      setOpggGames({});
-      setOpggLiveActive(false);
-      return;
-    }
-    const cacheKey = `${enemyId}:${role}`;
-    if (opggCacheRef.current[cacheKey]) {
-      const cached = opggCacheRef.current[cacheKey];
-      setOpggMatchups(cached.counters);
-      setOpggGames(cached.games);
-      setOpggLiveActive(Object.keys(cached.counters).length > 0);
-      return;
-    }
-    invoke<{
-      ok: boolean;
-      source: string;
-      counters: Record<string, number>;
-      counter_games: Record<string, number>;
-    }>("get_opgg_matchups", { champion: enemyId, position: role })
-      .then((res) => {
-        if (res?.ok && res.counters && Object.keys(res.counters).length > 0) {
-          opggCacheRef.current[cacheKey] = {
-            counters: res.counters,
-            games: res.counter_games || {},
-          };
-          setOpggMatchups(res.counters);
-          setOpggGames(res.counter_games || {});
-          setOpggLiveActive(true);
-        } else {
-          setOpggMatchups({});
-          setOpggGames({});
-          setOpggLiveActive(false);
-        }
-      })
-      .catch(() => {
+  const fetchOpggForEnemy = useCallback(
+    (enemyId: string | null, role: RoleId) => {
+      const request = ++opggRequestRef.current;
+      if (isDemo || !enemyId) {
+        setOpggMatchupKey(null);
         setOpggMatchups({});
         setOpggGames({});
         setOpggLiveActive(false);
-      });
-  }, []);
+        return;
+      }
+      const cacheKey = `${enemyId}:${role}`;
+      if (opggCacheRef.current[cacheKey]) {
+        const cached = opggCacheRef.current[cacheKey];
+        setOpggMatchupKey(cacheKey);
+        setOpggMatchups(cached.counters);
+        setOpggGames(cached.games);
+        setOpggLiveActive(Object.keys(cached.counters).length > 0);
+        return;
+      }
+      setOpggMatchupKey(null);
+      setOpggLiveActive(false);
+      invoke<{
+        ok: boolean;
+        source: string;
+        counters: Record<string, number>;
+        counter_games: Record<string, number>;
+      }>("get_opgg_matchups", { champion: enemyId, position: role })
+        .then((res) => {
+          if (request !== opggRequestRef.current) return;
+          if (res?.ok && res.counters && Object.keys(res.counters).length > 0) {
+            opggCacheRef.current[cacheKey] = {
+              counters: res.counters,
+              games: res.counter_games || {},
+            };
+            setOpggMatchupKey(cacheKey);
+            setOpggMatchups(res.counters);
+            setOpggGames(res.counter_games || {});
+            setOpggLiveActive(true);
+          } else {
+            setOpggMatchups({});
+            setOpggGames({});
+            setOpggLiveActive(false);
+          }
+        })
+        .catch(() => {
+          if (request !== opggRequestRef.current) return;
+          setOpggMatchups({});
+          setOpggGames({});
+          setOpggLiveActive(false);
+        });
+    },
+    [isDemo]
+  );
 
   const isLive =
-    lcu.connected &&
-    (lcu.gameflow_phase === "ChampSelect" ||
-      (lcu.gameflow_phase === "InProgress" &&
-        Boolean(
-          lcu.champ_select?.my_team.some(
-            (s) => s.cell_id === lcu.champ_select?.local_player_cell_id && s.champion_id > 0
-          )
-        )));
+    isDemo ||
+    (lcu.connected &&
+      (lcu.gameflow_phase === "ChampSelect" ||
+        (lcu.gameflow_phase === "InProgress" &&
+          Boolean(
+            lcu.champ_select?.my_team.some(
+              (s) => s.cell_id === lcu.champ_select?.local_player_cell_id && s.champion_id > 0
+            )
+          ))));
 
   const allChamps = useMemo(
     () =>
@@ -319,6 +351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value: AppContextValue = {
+    isDemo,
     catalog,
     ver,
     allChamps,
@@ -340,7 +373,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     close,
     remoteModalOpen,
     setRemoteModalOpen,
-    remoteInfo,
     openRemoteModal,
     updateModalOpen,
     setUpdateModalOpen,
@@ -348,11 +380,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setGithubRepo,
     updateInfo,
     checkUpdate,
-    installUpdate,
-    updatingApp,
     opggMatchups,
     opggGames,
     opggLiveActive,
+    opggMatchupKey,
     fetchOpggForEnemy,
   };
 

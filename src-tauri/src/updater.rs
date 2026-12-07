@@ -107,7 +107,8 @@ pub async fn check_github_release(repo: &str) -> UpdateInfo {
         for a in assets {
             let name = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let dl = a.get("browser_download_url").and_then(|v| v.as_str());
-            if name.ends_with(".exe") {
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".exe") || lower.ends_with(".msi") || lower.ends_with(".exe.zip") {
                 download_url = dl.map(|s| s.to_string());
                 if name.eq_ignore_ascii_case("lol-draft-engine.exe") {
                     break;

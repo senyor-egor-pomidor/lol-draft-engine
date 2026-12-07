@@ -1,0 +1,14 @@
+﻿{
+  "base": "obsidian",
+  "typography": {"family":"Inter, Segoe UI, sans-serif","display":36,"heading":21,"body":14,"label":12},
+  "colors": {"blue":"#79b8ff","red":"#ff8b91","success":"#76d7ac","warning":"#f2c583","error":"#ff8b91","focus":"#f5d399"},
+  "lightColors": {"blue":"#174790","red":"#9d263b","success":"#08674c","warning":"#88560c","error":"#9d263b","focus":"#274bd1"},
+  "themes": {
+    "obsidian":{"label":"Обсидиан","bg":"#101318","surface":"#191e25","field":"#12171d","line":"#363f48","text":"#f2f3f5","muted":"#a8b2bc","accent":"#f0cb8b","onAccent":"#21170b","light":false},
+    "pine":{"label":"Хвоя","bg":"#0e1816","surface":"#162621","field":"#101e19","line":"#3a564d","text":"#eff6f2","muted":"#adc8bb","accent":"#e7c787","onAccent":"#212011","light":false},
+    "zaun":{"label":"Заун","bg":"#0d161c","surface":"#14252c","field":"#101c22","line":"#3b5560","text":"#e7fcf6","muted":"#aec3ce","accent":"#78efca","onAccent":"#09251c","light":false},
+    "japan":{"label":"Япония","bg":"#f5eee4","surface":"#fffcf8","field":"#f0e6d8","line":"#ae9a83","text":"#231d20","muted":"#685b56","accent":"#a51e37","onAccent":"#ffffff","light":true},
+    "sakura":{"label":"Сакура","bg":"#f9edf1","surface":"#fffafc","field":"#f3dfe9","line":"#b58fa0","text":"#2d1824","muted":"#69505d","accent":"#98134a","onAccent":"#ffffff","light":true},
+    "demacia":{"label":"Демасия","bg":"#edf2fa","surface":"#fbfdff","field":"#e4edf9","line":"#879cb9","text":"#14243c","muted":"#4d617b","accent":"#204683","onAccent":"#ffffff","light":true}
+  }
+}

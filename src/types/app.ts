@@ -45,7 +45,7 @@ export interface UpdateInfo {
 }
 
 export type ThemeId = "japan" | "pine" | "zaun" | "sakura" | "obsidian" | "demacia";
-export type TabId = "LIVE" | "CLASH" | "TRAIN" | "POOL";
+export type TabId = "DRAFT" | "LIVE" | "CLASH" | "TRAIN" | "POOL";
 
 export interface ThemeTokens {
   id: ThemeId;

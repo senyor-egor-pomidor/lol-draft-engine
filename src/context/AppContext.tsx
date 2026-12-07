@@ -38,7 +38,7 @@ function loadTheme(): ThemeId {
     const t = localStorage.getItem(THEME_KEY) as ThemeId | null;
     if (t && t in THEMES) return t;
   } catch { /* */ }
-  return "japan";
+  return "obsidian";
 }
 
 interface AppContextValue {
@@ -127,7 +127,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
   const th = THEMES[themeId];
-  const [tab, setTab] = useState<TabId>("LIVE");
+  const [tab, setTab] = useState<TabId>("DRAFT");
   const [pinned, setPinned] = useState(false);
 
   const [lcu, setLcu] = useState<LcuSnapshot>(() =>

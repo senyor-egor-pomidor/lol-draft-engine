@@ -10,6 +10,7 @@ import {
   computeDraftAnalytics,
   inferEnemyAssignments,
 } from "../../engine/draftEngine";
+import { observeClientTurn } from "../../engine/draftSession";
 import { useAppContext } from "../../context/AppContext";
 import { POS_TO_ROLE } from "../../types/app";
 import { AnalyticsView } from "../../components/AnalyticsView";
@@ -93,7 +94,7 @@ export function LiveTab() {
 
     const eff = roleManual ? liveRole : dr;
     const ri = ROLES.find((r) => r.id === eff)!.idx;
-    const ph: PhaseId = cs.is_ban_phase ? "BAN" : inferred.slots[ri] ? "COUNTER" : "BLIND";
+    const ph: PhaseId = observeClientTurn(lcu).kind === "ban" ? "BAN" : inferred.slots[ri] ? "COUNTER" : "BLIND";
 
     if (!roleManual) setLiveRole(dr);
     setLockedId(lid);

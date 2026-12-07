@@ -9,6 +9,7 @@ import {
   Pin,
   Radio,
   Smartphone,
+  Swords,
   Trophy,
   X,
 } from "lucide-react";
@@ -65,7 +66,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
+          {tab !== "DRAFT" && <button
             type="button"
             onClick={openRemoteModal}
             title="Управление с телефона по Wi-Fi"
@@ -73,7 +74,7 @@ export function Header() {
           >
             <Smartphone className="w-4 h-4" />
             Телефон
-          </button>
+          </button>}
 
           <div className="relative">
             <button
@@ -164,7 +165,7 @@ export function Header() {
 
       {/* Status + Tabs */}
       <div className={`px-4 pt-3 pb-3 ${th.headerBg} border-b ${th.border} shrink-0 space-y-2.5`}>
-        <div className="flex items-center gap-2.5">
+        {tab !== "DRAFT" && <div className="flex items-center gap-2.5">
           <span
             className={`w-3 h-3 rounded-full shrink-0 ${
               lcu.connected
@@ -233,11 +234,12 @@ export function Header() {
               {lcu.champ_select.my_action_type === "ban" ? "ТВОЙ БАН!" : "ТВОЙ ПИК!"}
             </span>
           )}
-        </div>
+        </div>}
 
-        <div className={`grid grid-cols-4 gap-1.5 ${th.insetBg} p-1.5 rounded-2xl border ${th.border}`}>
+        <div className={`grid grid-cols-5 gap-1 ${th.insetBg} p-1.5 rounded-2xl border ${th.border}`}>
           {(
             [
+              { id: "DRAFT" as TabId, label: "Драфт", icon: Swords },
               { id: "LIVE" as TabId, label: "Live", icon: Radio },
               { id: "CLASH" as TabId, label: "Клеш", icon: Trophy },
               { id: "TRAIN" as TabId, label: "Тренировка", icon: Compass },
@@ -250,11 +252,12 @@ export function Header() {
                 type="button"
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`py-2.5 rounded-xl text-[14px] font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
+                aria-current={active ? "page" : undefined}
+                className={`py-2.5 rounded-xl text-[11px] sm:text-[13px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer ${
                   active ? `${th.accent} shadow-sm` : `${th.muted} hover:opacity-85`
                 }`}
               >
-                <t.icon className="w-4 h-4" /> {t.label}
+                <t.icon className="hidden sm:block w-4 h-4" /> {t.label}
               </button>
             );
           })}

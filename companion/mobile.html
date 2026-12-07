@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Штаб драфта · просмотр</title>
+  <link rel="stylesheet" href="/mobile.css">
+  <script type="module" src="/mobile.mjs"></script>
+</head>
+<body>
+  <main>
+    <header><span>ТОЛЬКО ПРОСМОТР</span><h1>Штаб драфта</h1><p role="status" id="status">Откройте ссылку приглашения с Desktop.</p></header>
+    <section hidden id="draft" aria-label="Состояние драфта">
+      <div class="turn"><p id="phase"></p><h2 id="turn"></h2><p id="progress"></p></div>
+      <div class="teams">
+        <section><h2>Синяя команда</h2><ol id="blue"></ol><p class="bans" id="blueBans"></p></section>
+        <section><h2>Красная команда</h2><ol id="red"></ol><p class="bans" id="redBans"></p></section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

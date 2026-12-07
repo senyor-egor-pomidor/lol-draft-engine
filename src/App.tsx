@@ -2,6 +2,7 @@ import { AppProvider, useAppContext } from "./context/AppContext";
 import { Header } from "./components/Header";
 import { RemoteModal } from "./components/RemoteModal";
 import { UpdaterModal } from "./components/UpdaterModal";
+import { DraftWorkspace } from "./features/draft/DraftWorkspace";
 import { LiveTab } from "./features/live/LiveTab";
 import { ClashTab } from "./features/clash/ClashTab";
 import { TrainingTab } from "./features/training/TrainingTab";
@@ -16,6 +17,7 @@ function AppShell() {
     >
       <div className={`h-1 w-full ${th.topStripe} shrink-0`} />
       <Header />
+      <DraftWorkspace active={tab === "DRAFT"} />
       {tab === "LIVE" && <LiveTab />}
       {tab === "CLASH" && <ClashTab />}
       {tab === "TRAIN" && <TrainingTab />}

@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 
-const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false } });
+const server = await createServer({
+  configFile: false,
+  optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false, ws: false },
+});
 after(() => server.close());
 const { changeDraft, currentTurn, EMPTY_DRAFT, TURNS, teamPicks, observeClientTurn } = await server.ssrLoadModule("/src/engine/draftSession.ts");
 const pool = new Set(Array.from({ length: 22 }, (_, i) => "C" + i));

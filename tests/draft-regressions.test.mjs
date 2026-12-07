@@ -2,7 +2,11 @@
 import { after, test } from "node:test";
 import { createServer } from "vite";
 
-const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false } });
+const server = await createServer({
+  configFile: false,
+  optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false, ws: false },
+});
 after(() => server.close());
 const { computeDraftAnalytics, computeClashBanPlan } = await server.ssrLoadModule("/src/engine/draftEngine.ts");
 const { CHAMPIONS } = await server.ssrLoadModule("/src/data/champions.ts");

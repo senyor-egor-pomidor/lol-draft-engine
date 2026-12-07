@@ -38,7 +38,7 @@ export function handlers(sessions, mobileOrigin) {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
-    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ddragon.leagueoflegends.com; connect-src 'self' https://ddragon.leagueoflegends.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://ddragon.leagueoflegends.com; connect-src 'self' https://ddragon.leagueoflegends.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     if (mobile) response.setHeader("Strict-Transport-Security", "max-age=86400");
     if (request.headers.host !== new URL(origin).host ||
         (request.method === "POST" && request.headers.origin !== origin)) return result(response, 403);
@@ -78,7 +78,7 @@ export function handlers(sessions, mobileOrigin) {
       }
       if (request.method === "GET" && request.url === "/api/state") {
         const snapshot = sessions.read(auth);
-        return result(response, snapshot === undefined ? 401 : 200, snapshot === undefined ? null : snapshot);
+        return result(response, snapshot === undefined ? 401 : 200, snapshot === undefined ? { reason: sessions.deniedReason(auth) } : snapshot);
       }
       if (request.method !== "GET" || !Object.hasOwn(mobileFiles, request.url)) return result(response, 404);
       const [name, type] = mobileFiles[request.url];

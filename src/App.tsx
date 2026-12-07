@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import draftTokens from "./design/draft-tokens.json";
 import { AppProvider, useAppContext } from "./context/AppContext";
 import { Header } from "./components/Header";
 import { RemoteModal } from "./components/RemoteModal";
@@ -9,10 +11,13 @@ import { TrainingTab } from "./features/training/TrainingTab";
 import { PoolTab } from "./features/pool/PoolTab";
 
 function AppShell() {
-  const { th, tab } = useAppContext();
+  const { th, tab, themeId } = useAppContext();
 
+  const palette = draftTokens.themes[themeId];
+  const colors = palette.light ? draftTokens.lightColors : draftTokens.colors;
+  const theme = Object.fromEntries(Object.entries({ ...palette, ...colors }).map(([name, value]) => [`--d-${name}`, value])) as CSSProperties;
   return (
-    <div
+    <div style={theme}
       className={`h-screen w-screen ${th.appBg} ${th.text} flex flex-col overflow-hidden border ${th.appBorder} select-none`}
     >
       <div className={`h-1 w-full ${th.topStripe} shrink-0`} />

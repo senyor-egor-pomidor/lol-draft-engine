@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   server: {
+    host: "localhost",
     port: 1420,
     strictPort: true,
     watch: {

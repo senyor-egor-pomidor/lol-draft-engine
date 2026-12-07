@@ -18,3 +18,12 @@ li{padding:9px 0;border-bottom:1px solid var(--d-line);overflow-wrap:anywhere}
 li:last-child{border:0}
 
 .bans{color:var(--d-muted);font-size:12px;line-height:1.55;border-top:1px solid var(--d-line);padding-top:8px;margin:6px 0 0;overflow-wrap:anywhere}
+
+.connection{--status:var(--d-muted);margin-top:16px;padding:12px;border:1px solid var(--d-line);border-inline-start:3px solid var(--status);background:var(--d-surface)}
+.connection[data-state="connected"]{--status:var(--d-success)}
+.connection:is([data-state="checking"],[data-state="stale"],[data-state="lost"],[data-state="expired"]){--status:var(--d-warning)}
+.connection:is([data-state="revoked"],[data-state="invalid"]){--status:var(--d-error)}
+#status{color:var(--status);font-weight:750}
+#instruction{color:var(--d-muted);margin:3px 0 0;font-size:13px}
+#draft[data-side="blue"] .turn{border-color:var(--d-blue)}
+#draft[data-side="red"] .turn{border-color:var(--d-red)}

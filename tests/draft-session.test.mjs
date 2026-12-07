@@ -65,3 +65,17 @@ test("client observation never invents turn order or grants manual actions", () 
   });
   assert.deepEqual(observed, { source: "client", status: "selection", kind: "ban", localTurn: true });
 });
+
+test("saved manual draft restores offline and rejects a conflicting revision", async () => {
+  const { parseSavedDraft, startDraft, saveDraft } = await server.ssrLoadModule("/src/features/draft/draftStorage.ts");
+  const id = "0886f829-4e56-49b0-b084-6f83bddae955";
+  let raw = null;
+  const storage = { getItem: () => raw, setItem: (_key, value) => { raw = value; } };
+  const draft = startDraft(storage, id);
+  const next = saveDraft(storage, draft, record(draft, "C8"));
+  assert.deepEqual(startDraft(storage, "new-window"), next);
+  assert.throws(() => saveDraft(storage, draft, record(draft, "C9")), /другом окне/);
+  assert.equal(parseSavedDraft(JSON.stringify({version:1,draftId:id, revision:2, actions:["C8","C8"]})), null);
+  assert.equal(parseSavedDraft(JSON.stringify({version:1,draftId:id, revision:7, actions:[null,null,null,null,null,null,null]})), null);
+  assert.equal(parseSavedDraft("{broken"), null);
+});

@@ -43,6 +43,8 @@ test("snapshot rejects malformed data, strips private fields, and expires when D
   assert.equal(sessions.update({ ...snapshot, blue: ["Ари"] }), false);
   assert.equal(sessions.update({ ...snapshot, privateField: "not for mobile" }), true);
   assert.equal(sessions.update({ ...snapshot, revision: 7 }), false);
+  assert.equal(sessions.update({ ...snapshot, red: ["Люкс"] }), false);
+  assert.equal(sessions.update(snapshot), true);
   assert.deepEqual(sessions.read(viewer.token), snapshot);
   now += 12_000;
   assert.equal(sessions.read(viewer.token), null);
@@ -86,4 +88,18 @@ test("HTTP handlers isolate admin and viewer permissions", async () => {
   assert.equal((await control("revoke", {}, { token: viewer.token })).status, 401);
   assert.equal((await control("revoke")).status, 200);
   assert.equal((await read()).status, 401);
+});
+
+test("viewer can distinguish expiration and explicit revocation without receiving the draft", () => {
+  let now = 0;
+  const sessions = createSessions(origin, () => now);
+  const expired = sessions.redeem(grantKey(sessions.issue()));
+  now = expired.expires;
+  assert.equal(sessions.deniedReason(expired.token), "expired");
+  assert.equal(sessions.read(expired.token), undefined);
+  const revoked = sessions.redeem(grantKey(sessions.issue()));
+  sessions.revoke();
+  assert.equal(sessions.deniedReason(revoked.token), "revoked");
+  assert.equal(sessions.read(revoked.token), undefined);
+  assert.equal(sessions.deniedReason("unknown"), "invalid");
 });

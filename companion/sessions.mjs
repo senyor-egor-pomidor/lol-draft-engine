@@ -9,6 +9,7 @@ export function createSessions(origin, now = Date.now) {
   const admin = token();
   let grant = null;
   let viewer = null;
+  let revoked = null;
   let snapshot = null;
   let publishedAt = 0;
   const valid = (item) => item !== null && item.expires > now();
@@ -16,6 +17,7 @@ export function createSessions(origin, now = Date.now) {
     admin,
     authorizeAdmin: (key) => matches(key, admin),
     issue() {
+      if (valid(viewer)) revoked = viewer;
       viewer = null;
       grant = { key: token(), expires: now() + 120_000 };
       return { link: origin + "/#join=" + grant.key, expires: grant.expires };
@@ -26,10 +28,15 @@ export function createSessions(origin, now = Date.now) {
       viewer = { key: token(), expires: now() + 30 * 60_000, lastSeen: now() };
       return { token: viewer.key, expires: viewer.expires };
     },
-    revoke() { grant = null; viewer = null; },
+    revoke() { if (valid(viewer)) revoked = viewer; grant = null; viewer = null; },
+    deniedReason(key) {
+      if (viewer && matches(key, viewer.key) && !valid(viewer)) return "expired";
+      if (valid(revoked) && matches(key, revoked.key)) return "revoked";
+      return "invalid";
+    },
     status: () => ({ pending: valid(grant), connected: valid(viewer) && now() - viewer.lastSeen < 9000 }),
     update(data) {
-      if (!data || !Number.isSafeInteger(data.revision) || data.revision < 0 ||
+      if (!data || !Number.isSafeInteger(data.revision) || data.revision < data.step ||
           typeof data.draftId !== "string" || !/^[a-f0-9-]{36}$/.test(data.draftId) ||
           !Number.isInteger(data.step) || data.step < 0 || data.step > 20 ||
           !["blue", "red", null].includes(data.side) || !["ban", "pick", null].includes(data.kind) ||
@@ -39,8 +46,10 @@ export function createSessions(origin, now = Date.now) {
       if (new Set(recorded).size !== recorded.length || recorded.length > data.step) return false;
       if (snapshot?.draftId === data.draftId && data.revision < snapshot.revision) return false;
       const { draftId, revision, step, side, kind, phase, blue, red, blueBans, redBans } = data;
+      const next = { draftId, revision, step, side, kind, phase, blue: [...blue], red: [...red], blueBans: [...blueBans], redBans: [...redBans] };
+      if (snapshot?.draftId === draftId && snapshot.revision === revision && JSON.stringify(snapshot) !== JSON.stringify(next)) return false;
       publishedAt = now();
-      snapshot = { draftId, revision, step, side, kind, phase, blue: [...blue], red: [...red], blueBans: [...blueBans], redBans: [...redBans] };
+      snapshot = next;
       return true;
     },
     read(key) {

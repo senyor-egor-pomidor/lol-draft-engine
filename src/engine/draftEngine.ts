@@ -509,16 +509,11 @@ export function computeDraftAnalytics({
         adaptiveReasons.push("Балансит AD урон команды");
       }
 
-      // Differentiate champions in Blind mode by traits + deterministic champion hash
-      let blindHash = 0;
-      for (let i = 0; i < c.id.length; i++) {
-        blindHash = (blindHash * 31 + c.id.charCodeAt(i)) % 997;
-      }
+      // Use champion traits as the only source of this adjustment.
       const traitBonus =
         (c.cc >= 2 ? 1.1 : 0) +
         (c.frontline ? 0.7 : 0) +
-        (c.ranged ? 0.6 : 0) +
-        ((blindHash % 28) - 10) * 0.15;
+        (c.ranged ? 0.6 : 0);
       baseScore += traitBonus;
 
       const reasons = [
@@ -563,7 +558,7 @@ export function computeDraftAnalytics({
       const matchup = c.counters[laneEnemy.id];
       return {
         champ: c,
-        score: matchup.wr + (inPool ? 25 : 0) + tierBonus * 0.5,
+        score: c.blindScore * 0.62 + (inPool ? 25 : 0) + tierBonus,
         metric: "Эвристика · локальный матчап",
         reasons: matchup.reasons,
         inPool,
@@ -598,19 +593,12 @@ export function computeDraftAnalytics({
         reasons.push("Удобный размен 1v1");
       }
 
-      // Deterministic matchup variance based on champion traits & pair so each champ has distinct WR
-      let pairHash = 0;
-      const pairStr = `${c.id}:${laneEnemy.id}`;
-      for (let i = 0; i < pairStr.length; i++) {
-        pairHash = (pairHash * 31 + pairStr.charCodeAt(i)) % 997;
-      }
       const traitDelta =
         (c.cc >= 2 ? 0.9 : 0) +
         (c.heal ? 0.7 : 0) +
         (c.knockup ? 0.5 : 0) +
         (teamNeedsAP && c.ap >= 70 ? 1.4 : 0) +
-        (teamNeedsAD && c.ad >= 70 ? 1.2 : 0) +
-        ((pairHash % 32) - 12) * 0.11;
+        (teamNeedsAD && c.ad >= 70 ? 1.2 : 0);
 
       matchupScore += traitDelta;
       reasons.push(c.cc >= 2 ? "Сетап под ганк" : c.heal ? "Сустейн на линии" : "Сильнее на 6 ур.");
@@ -696,16 +684,11 @@ export function computeDraftAnalytics({
       tags.push(c.ap >= 60 ? "Баланс маг. урона" : "Высокий ДПС");
     }
 
-    let teamHash = 0;
-    for (let i = 0; i < c.id.length; i++) {
-      teamHash = (teamHash * 31 + c.id.charCodeAt(i)) % 997;
-    }
     const synergyDelta =
       (c.cc >= 2 ? 0.9 : 0) +
       (c.frontline ? 0.6 : 0) +
       (c.knockup ? 0.5 : 0) +
-      (c.heal ? 0.4 : 0) +
-      ((teamHash % 26) - 10) * 0.14;
+      (c.heal ? 0.4 : 0);
 
     const rawTeamScore = score + (c.blindScore - 75) * 0.12 + synergyDelta;
 

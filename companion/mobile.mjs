@@ -1,16 +1,36 @@
 const element = (id) => document.getElementById(id);
 const status = element("status");
+const connection = element("connection");
 const board = element("draft");
 const join = new URLSearchParams(location.hash.slice(1)).get("join");
 if (location.hash) history.replaceState(null, "", location.pathname);
 
+export const connectionCopy = {
+  waiting: ["Ожидание приглашения", "На ПК откройте «Компаньон», разрешите просмотр и отправьте одноразовую ссылку на телефон."],
+  checking: ["Проверяем разрешение", "Ссылка проверяется защищённым сервисом на ПК."],
+  connected: ["Просмотр подключён", "Ходы обновляются по данным ручного драфта на ПК."],
+  stale: ["Ждём данные драфта", "Оставьте вкладку «Драфт» открытой на ПК."],
+  lost: ["Связь потеряна", "Проверьте Wi-Fi. Телефон попробует подключиться снова."],
+  expired: ["Время сессии истекло", "Запросите новое приглашение на ПК."],
+  revoked: ["Доступ отозван", "Владелец закрыл просмотр. Для повторного входа нужно новое разрешение."],
+  invalid: ["Доступ недоступен", "Откройте новое приглашение, выданное на ПК."],
+};
+
+function showConnection(state) {
+  const [title, guidance] = connectionCopy[state];
+  connection.dataset.state = state;
+  status.textContent = title;
+  element("instruction").textContent = guidance;
+  if (state !== "connected") board.hidden = true;
+}
+
 function render(data) {
   if (!data) {
-    status.textContent = "Подключено · ждём состояние рабочего пространства";
-    board.hidden = true;
+    showConnection("stale");
     return;
   }
-  status.textContent = "Подключено · данные Desktop";
+  showConnection("connected");
+  element("draft").dataset.side = data.side ?? "";
   element("phase").textContent = data.phase;
   element("turn").textContent = data.side ? (data.side === "blue" ? "Синяя команда" : "Красная команда") + (data.kind === "ban" ? " · бан" : " · пик") : "Выбор завершён";
   element("progress").textContent = data.step + " из 20 действий записано";
@@ -34,27 +54,29 @@ async function observe(key) {
   try {
     const response = await api("/api/state", key);
     if (response.status === 401) {
-      status.textContent = "Доступ завершён или отозван. Запросите новую ссылку.";
-      board.hidden = true;
+      const { reason } = await response.json();
+      showConnection(reason === "expired" || reason === "revoked" ? reason : "invalid");
       return;
     }
     if (!response.ok) throw new Error("state");
     render(await response.json());
   } catch {
-    status.textContent = "Связь потеряна · повторное подключение";
-    board.hidden = true;
+    showConnection("lost");
   }
   setTimeout(() => void observe(key), 2200);
 }
 
 if (join) {
-  status.textContent = "Проверяем приглашение…";
+  showConnection("checking");
   try {
     const response = await api("/api/redeem", join, "POST");
-    if (!response.ok) throw new Error("invite");
-    const { token } = await response.json();
-    void observe(token);
+    if (response.status === 401) showConnection("invalid");
+    else if (!response.ok) showConnection("lost");
+    else {
+      const { token } = await response.json();
+      void observe(token);
+    }
   } catch {
-    status.textContent = "Приглашение недоступно. Запросите новую ссылку на Desktop.";
+    showConnection("lost");
   }
 }

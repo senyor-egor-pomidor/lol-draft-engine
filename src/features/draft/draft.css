@@ -102,3 +102,47 @@
 }
 
 @media(max-width:550px) { .draft-slots li .draft-empty { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } }
+
+/* Put the command strip and confirmation inside the first viewport. */
+.draft-wrap { max-width:1770px; padding:16px clamp(14px,2.4vw,48px) 24px; }
+.draft-arena { grid-template-columns:minmax(232px,.92fr) minmax(330px,1.52fr) minmax(250px,1.02fr); }
+.draft-phase { border-inline-start-width:6px; background:color-mix(in srgb,var(--side,var(--d-accent)) 10%,var(--d-surface)); padding:12px 14px; }
+.draft-phase strong { font-size:clamp(16px,2vw,28px); letter-spacing:-.025em; }
+.draft-count { display:grid; white-space:nowrap; text-align:right; line-height:1.04; }
+.draft-count b { font-size:28px; color:var(--side,var(--d-accent)); }
+.draft-count small { font:11px/1.2 Inter,"Segoe UI",sans-serif; margin-top:4px; }
+.draft-timeline button[aria-current=step] { background:var(--side); color:var(--d-bg); box-shadow:none; }
+.draft-slots li { min-height:54px; font-size:13px; overflow-wrap:normal; }
+.draft-slots strong,.draft-grid span { overflow-wrap:anywhere; hyphens:auto; }
+.draft-slots :is(img,.draft-placeholder) { width:38px; height:38px; }
+.draft-grid { height:clamp(115px,calc(100dvh - 585px),440px); grid-template-columns:repeat(auto-fill,minmax(79px,1fr)); gap:6px; }
+.draft-grid img { width:50px; height:50px; }
+.draft-grid button { font-size:12px; }
+.draft-selection { display:flex; align-items:center; gap:9px; min-height:49px; margin-top:7px; padding:6px 9px; border-block:1px solid var(--d-line); }
+.draft-selection img { width:36px; height:36px; border-radius:4px; }
+.draft-selection small,.draft-selection strong { display:block; }
+.draft-selection small { color:var(--d-muted); font-size:11px; }
+.draft-alternatives button { background:color-mix(in srgb,var(--d-accent) 9%,var(--d-field)); border-inline-start:3px solid var(--d-accent); padding:7px; }
+.draft-alternatives img { width:42px; height:42px; }
+.draft-alternatives b { font-size:14px; }
+@media(max-width:1000px) {
+  .draft-arena { grid-template-columns:minmax(190px,.9fr) minmax(245px,1.2fr); }
+  .draft-wrap { padding:9px; }
+}
+@media(max-width:570px) {
+  .draft-wrap { padding:8px; }
+  .draft-phase { padding:6px; }
+  .draft-phase strong { font-size:14px; }
+  .draft-count { display:none; }
+  .draft-slots li { min-height:35px; font-size:10px; }
+  .draft-slots :is(img,.draft-placeholder) { width:24px; height:24px; }
+  .draft-team h2 { min-height:29px; line-height:1.15; }
+  .draft-search select { max-width:36%; padding-inline:2px; }
+  .draft-grid { height:clamp(110px,calc(100dvh - 555px),160px); grid-template-columns:repeat(auto-fill,minmax(48px,1fr)); }
+  .draft-grid img { width:33px; height:33px; }
+  .draft-grid button { font-size:11px; }
+}
+@media(max-width:455px) {
+  .draft-arena { grid-template-columns:minmax(0,1fr); }
+  .draft-heading { flex-wrap:wrap; }
+}

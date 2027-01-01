@@ -38,7 +38,8 @@ export function Header() {
     close,
     openRemoteModal,
     setUpdateModalOpen,
-    updateInfo,
+    updaterState,
+    hasAvailableUpdate,
   } = useAppContext();
 
   const [themePickerOpen, setThemePickerOpen] = useState(false);
@@ -125,16 +126,24 @@ export function Header() {
           <button
             type="button"
             onClick={() => setUpdateModalOpen(true)}
-            title="Обновления с GitHub"
+            title={
+              updaterState.status === "update_available" || updaterState.status === "ready_to_install"
+                ? `Доступно обновление ${updaterState.availableVersion}`
+                : "Обновления"
+            }
+            aria-label="Обновления"
             className={`p-2 rounded-lg transition cursor-pointer relative ${
-              updateInfo?.has_update
-                ? "text-emerald-400 bg-emerald-500/15"
+              hasAvailableUpdate
+                ? "text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25"
                 : "text-white/60 hover:text-white hover:bg-white/10"
             }`}
           >
             <Download className="w-4 h-4" />
-            {updateInfo?.has_update && (
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            {hasAvailableUpdate && (
+              <span
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-neutral-950"
+                aria-hidden="true"
+              />
             )}
           </button>
 
@@ -222,13 +231,13 @@ export function Header() {
               {isDemo ? "Эвристика" : "OP.GG"}
             </span>
           </div>
-          {updateInfo?.has_update && updateInfo.download_url && (
+          {(updaterState.status === "update_available" || updaterState.status === "ready_to_install") && (
             <button
               type="button"
               onClick={() => setUpdateModalOpen(true)}
               className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer shrink-0"
             >
-              Релиз {updateInfo.latest_version}
+              Обновление {updaterState.availableVersion}
             </button>
           )}
           {lcu.champ_select?.is_my_turn && (

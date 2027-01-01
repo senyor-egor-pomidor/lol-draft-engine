@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod lcu;
+mod map_mirror;
+use tauri::Manager;
 mod opgg;
 mod updater;
 
@@ -21,11 +23,24 @@ async fn check_github_update(repo: String) -> updater::UpdateInfo {
 
 fn main() {
     tauri::Builder::default()
+        .manage(map_mirror::Engine::default())
         .invoke_handler(tauri::generate_handler![
             get_lcu_state,
             get_opgg_matchups,
-            check_github_update
+            check_github_update,
+            map_mirror::map_mirror_monitors,
+            map_mirror::map_mirror_profiles,
+            map_mirror::map_mirror_save,
+            map_mirror::map_mirror_select,
+            map_mirror::map_mirror_start,
+            map_mirror::map_mirror_stop,
+            map_mirror::map_mirror_status
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<map_mirror::Engine>().shutdown();
+            }
+        });
 }

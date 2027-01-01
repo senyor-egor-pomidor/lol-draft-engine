@@ -257,3 +257,39 @@ test("native Start is serialized, Stop wins and old events cannot restore playba
   assert.equal((await a.getSession()).telemetry.actualFps,null);
   off();
 });
+
+test("native telemetry propagates real stats without fabricating unavailable latency", async () => {
+  let handler;
+  const baseState = { revision: 0, phase: "idle", profile: null, error: null, stats: null };
+  const a = new native.NativeMapMirrorAdapter({
+    monitors: async () => [source, target],
+    status: async () => baseState,
+    subscribe: async (fn) => { handler = fn; return () => {}; },
+    start: async () => {},
+    stop: async () => {},
+  });
+  const off = a.subscribe(() => {});
+  await a.listDisplays();
+  handler({
+    revision: 4,
+    phase: "running",
+    profile: native.toNative(req, source),
+    error: null,
+    stats: {
+      fps: 60.01,
+      dropped: 12,
+      processingMs: 0.198,
+      latencyMs: null,
+      workingSetBytes: 64613580,
+      cpuPercent: 0.56,
+    },
+  });
+  const snap = await a.getSession();
+  assert.equal(snap.status, "running");
+  assert.equal(snap.telemetry.actualFpsSource, "native");
+  assert.equal(snap.telemetry.actualFps, 60.01);
+  assert.equal(snap.telemetry.latencyMs, null);
+  assert.equal(snap.telemetry.processingMs, 0.198);
+  assert.equal(snap.telemetry.cpuPercent, 0.56);
+  off();
+});

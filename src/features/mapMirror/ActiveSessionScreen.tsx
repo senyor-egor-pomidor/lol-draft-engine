@@ -4,6 +4,7 @@ import {
   Crosshair,
   Pause,
   Play,
+  Save,
   Square,
 } from "lucide-react";
 import { AssignmentValidation } from "./geometry";
@@ -33,6 +34,7 @@ interface ActiveSessionScreenProps {
   onStop: () => void;
   onRecalibrate: () => void;
   onGoToDisplays: () => void;
+  onSaveProfile?: () => void;
 }
 
 const STATUS_META: Record<
@@ -74,6 +76,7 @@ export function ActiveSessionScreen({
   onStop,
   onRecalibrate,
   onGoToDisplays,
+  onSaveProfile,
 }: ActiveSessionScreenProps) {
   const statusInfo = STATUS_META[session.status];
   const isRunning = session.status === "running";
@@ -122,7 +125,7 @@ export function ActiveSessionScreen({
                 ? session.error.message
                 : isActive
                   ? adapterMode === "mock"
-                    ? "Запущено в режиме mock-адаптера. Нативный захват подключится через backend Codex."
+                    ? "Запущено в браузерном демо-режиме. В Desktop-приложении Windows работает нативный захват WGC + D3D11."
                     : isRunning ? "Нативный захват экрана работает в реальном времени." : isPaused ? "Окно закрыто. Настройки сохранены до продолжения." : "Ожидание Windows"
                   : validation.valid
                     ? "Маршрут, профиль и область вывода настроены."
@@ -189,11 +192,43 @@ export function ActiveSessionScreen({
           </div>
         </div>
 
-        {hasRealFps && <div className="mm-panel-sub mm-mono">
-          CPU {session.telemetry.cpuPercent?.toFixed(2) ?? "—"}% · RAM {session.telemetry.workingSetBytes ? Math.round(session.telemetry.workingSetBytes/1048576) + " МБ" : "—"} ·
-          {" "}пропуски {session.telemetry.frameDrops} · обработка {session.telemetry.processingMs?.toFixed(2)} мс ·
-          {" "}возраст кадра {session.telemetry.latencyMs?.toFixed(1) ?? "—"} мс
-        </div>}
+        {hasRealFps && (
+          <div className="flex flex-col gap-1">
+            <div className="mm-telemetry-strip" aria-label="Нативная телеметрия процесса">
+              <div className="mm-telemetry-cell">
+                <small>CPU</small>
+                <strong className="mm-mono">
+                  {session.telemetry.cpuPercent != null ? `${session.telemetry.cpuPercent.toFixed(2)}%` : "—"}
+                </strong>
+              </div>
+              <div className="mm-telemetry-cell">
+                <small>RAM</small>
+                <strong className="mm-mono">
+                  {session.telemetry.workingSetBytes ? `${Math.round(session.telemetry.workingSetBytes / 1048576)} МБ` : "—"}
+                </strong>
+              </div>
+              <div className="mm-telemetry-cell">
+                <small>Обработка</small>
+                <strong className="mm-mono">
+                  {session.telemetry.processingMs != null ? `${session.telemetry.processingMs.toFixed(2)} мс` : "—"}
+                </strong>
+              </div>
+              <div className="mm-telemetry-cell">
+                <small>Пропуски</small>
+                <strong className="mm-mono">{session.telemetry.frameDrops ?? "—"}</strong>
+              </div>
+              <div className="mm-telemetry-cell">
+                <small>Возраст кадра</small>
+                <strong className="mm-mono">
+                  {session.telemetry.latencyMs != null ? `${session.telemetry.latencyMs.toFixed(1)} мс` : "—"}
+                </strong>
+              </div>
+            </div>
+            <span className="text-[10.5px]" style={{ color: "var(--d-muted)" }}>
+              Обработка — время CPU в Rust до Present, не полная задержка между панелями.
+            </span>
+          </div>
+        )}
         {/* Primary transport actions */}
         <div className="flex items-center gap-2 flex-wrap pt-1">
           {!isActive ? (
@@ -225,6 +260,12 @@ export function ActiveSessionScreen({
           <button type="button" className="mm-btn" onClick={onRecalibrate}>
             <Crosshair size={14} /> Повторная калибровка
           </button>
+
+          {onSaveProfile && hasUnsavedChanges && (
+            <button type="button" className="mm-btn" onClick={onSaveProfile}>
+              <Save size={13} /> Сохранить в профиль
+            </button>
+          )}
         </div>
       </section>
 
@@ -275,8 +316,8 @@ export function ActiveSessionScreen({
 
         <div className="text-[11.5px] leading-snug" style={{ color: "var(--d-muted)" }}>
           {adapterMode === "mock"
-            ? "Телеметрия FPS, задержки и живого видеопотока отображается только при поступлении реальных данных из Rust backend."
-            : "Показатели обновляются напрямую из нативного конвейера захвата."}
+            ? "Телеметрия FPS, CPU, RAM и живой вывод доступны в нативном Desktop-приложении Windows 11."
+            : "Показатели обновляются напрямую из нативного конвейера захвата WGC + D3D11."}
         </div>
       </aside>
     </div>

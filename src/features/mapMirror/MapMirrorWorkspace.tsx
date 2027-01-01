@@ -7,6 +7,7 @@ import {
   Activity,
   Crosshair,
   FlaskConical,
+  Info,
   Layers,
   Monitor,
   Move,
@@ -493,9 +494,18 @@ export function MapMirrorWorkspace({ active, adapter: injectedAdapter }: MapMirr
         <header className="mm-header">
           <div className="mm-header-title">
             <p>
-              MAP MIRROR · {adapter.mode === "mock" ? "MOCK-АДАПТЕР" : "NATIVE"} · {activeProfile.name}
+              MAP MIRROR · {adapter.mode === "mock" ? "ДЕМО-РЕЖИМ" : "NATIVE WGC"} · {activeProfile.name}
             </p>
-            <h1>Зеркало карты</h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1>Зеркало карты</h1>
+              <span
+                className="mm-badge"
+                data-tone="warning"
+                title="Экспериментальная функция. Официальные запросы в Riot Games и Valve находятся на рассмотрении."
+              >
+                Экспериментально
+              </span>
+            </div>
           </div>
 
           <div className="mm-header-actions">
@@ -604,18 +614,18 @@ export function MapMirrorWorkspace({ active, adapter: injectedAdapter }: MapMirr
           })}
         </nav>
 
-        {native && (notice || persistError || session.error || !isTauri()) && (
-          <div className="mm-banner" role="alert" data-tone="warning">
-            {persistError || notice || session.error?.message || loadError}
-            {notice && <button className="mm-btn mm-btn-sm" onClick={() => setNotice(null)}>Закрыть</button>}
-          </div>
-        )}
-        {native && (screen === "output" || screen === "session") && (
-          <div className="mm-native-actions">
-            <button className="mm-btn mm-btn-sm" disabled={!loaded || !validation.valid} onClick={saveCurrent}>Сохранить в профиль</button>
-            {screen === "output" && <button className="mm-btn mm-btn-sm" disabled={!loaded || !validation.valid || session.status === "starting"} onClick={handleStartSession}>
-              {isActiveSession ? "Применить к выводу" : "Превью на мониторе"}
-            </button>}
+        {native && (persistError || notice || (session.error && screen !== "session") || (!isTauri() && screen !== "displays")) && (
+          <div
+            className="mm-banner"
+            role="alert"
+            data-tone={persistError || session.error || !isTauri() ? "error" : "warning"}
+          >
+            <span>{persistError || notice || session.error?.message || loadError}</span>
+            {notice && (
+              <button type="button" className="mm-btn mm-btn-sm shrink-0" onClick={() => setNotice(null)}>
+                Закрыть
+              </button>
+            )}
           </div>
         )}
         {/* Screen Stage */}
@@ -711,6 +721,7 @@ export function MapMirrorWorkspace({ active, adapter: injectedAdapter }: MapMirr
             aspectLocked={aspectLocked}
             adapterMode={adapter.mode}
             nativePreviewUrl={nativePreviewUrl}
+            picking={session.phase === "selecting"}
             onPick={native ? async () => {
               if (!sourceDisplay) return;
               setNotice(null);
@@ -743,6 +754,11 @@ export function MapMirrorWorkspace({ active, adapter: injectedAdapter }: MapMirr
             captureRegion={captureRegion}
             output={output}
             nativePreviewUrl={nativePreviewUrl}
+            canApplyNative={loaded && validation.valid && session.status !== "starting"}
+            isActiveSession={isActiveSession}
+            hasUnsavedChanges={hasUnsavedChanges}
+            onApplyNativePreview={() => void handleStartSession()}
+            onSaveProfile={saveCurrent}
             onChangeOutput={(nextOutput) => {
               setOutput(nextOutput);
               if (!native && isActiveSession) {
@@ -771,8 +787,16 @@ export function MapMirrorWorkspace({ active, adapter: injectedAdapter }: MapMirr
             onStop={() => void adapter.stopSession()}
             onRecalibrate={() => setScreen("calibration")}
             onGoToDisplays={() => setScreen("displays")}
+            onSaveProfile={native ? saveCurrent : undefined}
           />
         )}
+
+        <footer className="mm-experimental-note" aria-label="Статус функции Map Mirror">
+          <Info size={13} className="shrink-0 mt-0.5" />
+          <span>
+            Экспериментальная функция · Стандартный захват экрана Windows (WGC) без взаимодействия с игровыми процессами. Подтверждение Riot Games и Valve ожидается.
+          </span>
+        </footer>
       </div>
     </main>
   );

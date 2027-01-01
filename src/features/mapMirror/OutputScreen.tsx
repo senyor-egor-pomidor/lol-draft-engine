@@ -3,7 +3,9 @@ import {
   ArrowUp,
   ChevronDown,
   Maximize2,
+  MonitorPlay,
   Move,
+  Save,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -32,6 +34,11 @@ interface OutputScreenProps {
   captureRegion: CaptureRegion;
   output: OutputPlacement;
   nativePreviewUrl: string | null;
+  canApplyNative?: boolean;
+  isActiveSession?: boolean;
+  hasUnsavedChanges?: boolean;
+  onApplyNativePreview?: () => void;
+  onSaveProfile?: () => void;
   onChangeOutput: (next: OutputPlacement) => void;
   onGoToDisplays: () => void;
 }
@@ -65,6 +72,11 @@ export function OutputScreen({
   captureRegion,
   output,
   nativePreviewUrl,
+  canApplyNative = false,
+  isActiveSession = false,
+  hasUnsavedChanges = false,
+  onApplyNativePreview,
+  onSaveProfile,
   onChangeOutput,
   onGoToDisplays,
 }: OutputScreenProps) {
@@ -294,13 +306,14 @@ export function OutputScreen({
               sourceHeight={srcH}
               captureRegion={captureRegion}
               nativeImageUrl={nativePreviewUrl}
+              compact
               className={output.preserveAspectRatio ? "" : "!object-fill"}
               label="Предпросмотр мини-карты на втором мониторе"
             />
             <div
-              className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold mm-mono pointer-events-none"
+              className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold mm-mono pointer-events-none whitespace-nowrap truncate max-w-[calc(100%-8px)]"
               style={{
-                background: "rgba(8, 12, 18, 0.82)",
+                background: "rgba(8, 12, 18, 0.86)",
                 color: "#f2f3f5",
               }}
             >
@@ -446,15 +459,21 @@ export function OutputScreen({
 
         {/* Target FPS selector */}
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--d-muted)" }}>
-            Целевая частота (FPS)
-          </span>
-          <div className="grid grid-cols-6 gap-1">
-            {([...FPS_OPTIONS,0] as TargetFps[]).map((fps) => (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--d-muted)" }}>
+              Целевая частота (FPS)
+            </span>
+            <span className="text-[10.5px]" style={{ color: "var(--d-muted)" }}>
+              Рекомендуется 60
+            </span>
+          </div>
+          <div className="mm-fps-grid">
+            {([...FPS_OPTIONS, 0] as TargetFps[]).map((fps) => (
               <button
                 key={fps}
                 type="button"
                 className="mm-btn mm-btn-sm mm-mono"
+                title={fps === 60 ? "Рекомендуемый режим: стабильные 60 FPS" : fps === 0 ? "Частота выдачи WGC по умолчанию" : `${fps} FPS`}
                 aria-pressed={output.targetFps === fps}
                 onClick={() => onChangeOutput({ ...output, targetFps: fps })}
               >
@@ -578,6 +597,31 @@ export function OutputScreen({
             </div>
           </div>
         </div>
+
+        {/* Native preview & save controls anchored cleanly inside Output settings */}
+        {native && onApplyNativePreview && (
+          <div className="flex items-center gap-2 pt-2 border-t flex-wrap" style={{ borderColor: "var(--d-line)" }}>
+            <button
+              type="button"
+              className="mm-btn mm-btn-primary flex-1"
+              disabled={!canApplyNative}
+              onClick={onApplyNativePreview}
+            >
+              <MonitorPlay size={14} /> {isActiveSession ? "Применить к выводу" : "Превью на мониторе"}
+            </button>
+            {onSaveProfile && (
+              <button
+                type="button"
+                className="mm-btn"
+                disabled={!canApplyNative || !hasUnsavedChanges}
+                onClick={onSaveProfile}
+                title={hasUnsavedChanges ? "Сохранить изменения в текущий профиль" : "Все изменения сохранены"}
+              >
+                <Save size={13} /> {hasUnsavedChanges ? "Сохранить" : "Сохранено"}
+              </button>
+            )}
+          </div>
+        )}
       </aside>
     </div>
   );

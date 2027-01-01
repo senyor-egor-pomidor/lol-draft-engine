@@ -4,6 +4,7 @@ import {
   Crosshair,
   Keyboard,
   Lock,
+  Scan,
   Unlock,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ interface CalibrationScreenProps {
   aspectLocked: boolean;
   adapterMode: "native" | "mock";
   nativePreviewUrl: string | null;
+  picking?: boolean;
   onToggleAspectLock: (locked: boolean) => void;
   onPick?: () => void;
   onConfirmRegion: (region: CaptureRegion) => void;
@@ -60,6 +62,7 @@ export function CalibrationScreen({
   aspectLocked,
   adapterMode,
   nativePreviewUrl,
+  picking = false,
   onToggleAspectLock,
   onPick,
   onConfirmRegion,
@@ -237,7 +240,16 @@ export function CalibrationScreen({
             </span>
           </h2>
           <div className="flex items-center gap-1.5 flex-wrap">
-            {onPick && <button className="mm-btn mm-btn-sm mm-btn-primary" onClick={onPick}>Выделить на экране</button>}
+            {onPick && (
+              <button
+                type="button"
+                className="mm-btn mm-btn-sm mm-btn-primary"
+                disabled={picking}
+                onClick={onPick}
+              >
+                <Scan size={13} /> {picking ? "Выбор на экране…" : "Выделить на экране"}
+              </button>
+            )}
             <button
               type="button"
               className="mm-btn mm-btn-sm"

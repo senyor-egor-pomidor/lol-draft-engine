@@ -16,18 +16,20 @@ async fn get_opgg_matchups(champion: String, position: String) -> opgg::OpggMatc
     opgg::fetch_matchups_for_enemy(&champion, &position).await
 }
 
-#[tauri::command]
-async fn check_github_update(repo: String) -> updater::UpdateInfo {
-    updater::check_github_release(&repo).await
-}
-
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(map_mirror::Engine::default())
+        .manage(updater::UpdaterState::default())
         .invoke_handler(tauri::generate_handler![
             get_lcu_state,
             get_opgg_matchups,
-            check_github_update,
+            updater::updater_get_config,
+            updater::updater_check,
+            updater::updater_download,
+            updater::updater_cancel_download,
+            updater::updater_install_and_restart,
             map_mirror::map_mirror_monitors,
             map_mirror::map_mirror_profiles,
             map_mirror::map_mirror_save,

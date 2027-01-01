@@ -17,7 +17,7 @@ const filters = [
 ];
 
 export function DraftWorkspace({ active }: { active: boolean }) {
-  const { isDemo, allChamps, catalog, pool, ver } = useAppContext();
+  const { isDemo, allChamps, catalog, pool, ver, setHasActiveDraft } = useAppContext();
   const [draft, setDraft] = useState(() => {
     const id = globalThis.crypto?.randomUUID?.() ?? "";
     return isDemo ? { ...demoDraft, draftId: id } : startDraft(localStorage, id);
@@ -76,6 +76,10 @@ export function DraftWorkspace({ active }: { active: boolean }) {
     ? { type: "record", champion: value }
     : { type: "correct", index: editing, champion: value });
   const switchTo = (id: string) => { setChoice(id); setError(""); };
+
+  useEffect(() => {
+    setHasActiveDraft(!isDemo && draft.actions.length > 0 && draft.actions.length < TURNS.length);
+  }, [draft.actions.length, isDemo, setHasActiveDraft]);
 
   useEffect(() => {
     if (isDemo) return;

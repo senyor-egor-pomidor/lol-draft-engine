@@ -7,6 +7,7 @@ interface MinimapPreviewCanvasProps {
   sourceHeight: number;
   captureRegion?: CaptureRegion;
   nativeImageUrl?: string | null;
+  compact?: boolean;
   className?: string;
   label?: string;
 }
@@ -23,6 +24,7 @@ export function MinimapPreviewCanvas({
   sourceHeight,
   captureRegion,
   nativeImageUrl,
+  compact = false,
   className = "",
   label,
 }: MinimapPreviewCanvasProps) {
@@ -31,9 +33,15 @@ export function MinimapPreviewCanvas({
 
   if (typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window ||
       new URLSearchParams(location.search).get("demo") !== "1")) {
-    return <div className={"mm-native-grid " + className} aria-label="Схема области">
-      <span>{mode === "full" ? "Схема экрана" : "Вывод на мониторе"}</span>
-    </div>;
+    return (
+      <div
+        className={`mm-native-grid ${className}`}
+        data-compact={compact}
+        aria-label={label || "Схема области"}
+      >
+        <span>{mode === "full" ? "Схема экрана" : compact ? "Вывод" : "Вывод на мониторе"}</span>
+      </div>
+    );
   }
   if (nativeImageUrl) {
     return (

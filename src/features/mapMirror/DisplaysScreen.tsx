@@ -247,7 +247,7 @@ export function DisplaysScreen({
                       >
                         {display.name}
                       </span>
-                      {!compactTile && display.isPrimary && (
+                      {!compactTile && display.isPrimary && !display.name.toLowerCase().includes("основной") && (
                         <span
                           className="mm-mono shrink-0"
                           style={{ fontSize: "9px", color: "var(--d-muted)" }}
@@ -330,10 +330,14 @@ export function DisplaysScreen({
                   </defs>
                   {(() => {
                     const x1 = sourceProjected.centerX;
-                    const lateral = Math.abs(sourceProjected.centerY-outputProjected.centerY) < 30;
-                    const y1 = sourceProjected.centerY + (lateral ? sourceProjected.rect.height/2 - 12 : 0);
+                    const lateral = Math.abs(sourceProjected.centerY - outputProjected.centerY) < 30;
+                    const y1 = lateral
+                      ? sourceProjected.rect.y + sourceProjected.rect.height - 6
+                      : sourceProjected.centerY;
                     const x2 = outputProjected.centerX;
-                    const y2 = outputProjected.centerY + (lateral ? outputProjected.rect.height/2 - 12 : 0);
+                    const y2 = lateral
+                      ? outputProjected.rect.y + outputProjected.rect.height - 6
+                      : outputProjected.centerY;
                     const midX = (x1 + x2) / 2;
                     const midY = (y1 + y2) / 2;
                     const dx = x2 - x1;
@@ -341,7 +345,9 @@ export function DisplaysScreen({
                     // Gentle perpendicular bend so the arrow stays legible over monitors
                     const bend = Math.min(28, Math.hypot(dx, dy) * 0.14);
                     const cx = midX + (Math.abs(dy) > Math.abs(dx) ? bend : 0);
-                    const cy = midY + (lateral ? 58 : Math.abs(dx) >= Math.abs(dy) ? -bend : 0);
+                    const cy = lateral
+                      ? Math.min(canvasSize.height - 16, midY + 48)
+                      : midY + (Math.abs(dx) >= Math.abs(dy) ? -bend : 0);
                     const strokeColor = validation.valid ? "var(--d-success)" : "var(--d-warning)";
                     return (
                       <>

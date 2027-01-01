@@ -41,7 +41,8 @@ LoL Draft Engine 2.1 полностью сохраняет и развивает
 - **GPU-конвейер на Rust** — захват выбранного монитора через Windows Graphics Capture (`CreateForMonitor`), обрезка и линейное масштабирование в Direct3D 11 (`CopySubresourceRegion` + `scale.hlsl`), неблокирующий вывод через DXGI Flip-Discard (`Present(0)`) в отдельное окно без перехвата фокуса (`SW_SHOWNOACTIVATE`) и с защитой от рекурсивного захвата (`WDA_EXCLUDEFROMCAPTURE`).
 - **Пресет `Top Center` и профили** — быстрое размещение выводимой области строго по центру верхнего края второго монитора (например, под верхним 34" ультрашироким дисплеем), встроенные шаблоны *League of Legends*, *Dota 2*, *Custom* и пользовательские профили с сохранением в `%APPDATA%`.
 - **Честная нативная телеметрия** — отображение измеренного FPS, CPU, RAM, пропусков, времени CPU-обработки и возраста кадра только при наличии реальных данных от Rust-конвейера; браузерное демо строго изолировано за явным `?demo=1`.
-- **Полировка интерфейса и семантика релизов** — улучшена читаемость нативной телеметрии, устранено наложение меток на схеме вывода, исправлено сравнение предварительных и стабильных версий (`2.1.0-rc.1` vs `2.1.0`) в проверке обновлений GitHub.
+- **Нативный подписанный Updater (Tauri 2)** — встроенное обновление через `tauri-plugin-updater` и GitHub Releases без ручного ввода `user/repo`: фоновая проверка при запуске и раз в 6 часов, каналы **Stable** (по умолчанию) и **Beta** (добровольно), обязательная проверка криптографической подписи Minisign, подтверждение пользователя, прогресс и отмена загрузки, корректное завершение Map Mirror и предупреждение при активном драфте.
+- **Переработанное окно «Обновления» и полировка UX** — шесть состояний (актуально, доступно обновление, загрузка, готово к установке, понятная ошибка с раскрытием деталей, нейтральное отсутствие релизов), ненавязчивый индикатор в шапке, единая токенизация во всех 6 темах и подписанный GitHub Actions workflow релизов.
 
 ---
 
@@ -150,11 +151,11 @@ LoL Draft Engine 2.1 полностью сохраняет и развивает
 
 | Слой | Технологии |
 |---|---|
-| **Desktop Shell & Native Core** | Tauri 2 (`2.12.7`), Rust (edition 2021), Tokio, Serde, Semver, Reqwest (`rustls-tls`) |
+| **Desktop Shell & Native Core** | Tauri 2 (`tauri-plugin-updater`, `tauri-plugin-process`), Rust (edition 2021), Tokio, Serde, Semver, Reqwest (`rustls-tls`) |
 | **Windows Capture & GPU Rendering** | `windows` crate `0.62.2` — Windows Graphics Capture (WGC), Direct3D 11, DXGI Flip-Discard, HLSL (`scale.hlsl`), Win32 HiDPI (Per-Monitor DPI v2) |
 | **Frontend & Design System** | React 18, TypeScript 5.6, Vite 6.4.6, Tailwind CSS 4, Lucide React, CSS Custom Properties (`draft-tokens.json`) |
 | **Mobile Companion** | Автономный Node.js HTTPS-сервис (`companion/server.mjs`) с одноразовым сопряжением и истечением сессии |
-| **Тестирование** | `node --test` (24 теста: драфт, регрессии, Companion, Map Mirror UI/native), `cargo test` (9 юнит-тестов + 2 аппаратных теста), Headless Chromium Visual QA |
+| **Тестирование и CI** | `node --test` (27 тестов: драфт, регрессии, Companion, Map Mirror, Updater), `cargo test` (12 юнит/интеграционных тестов + 2 аппаратных), Headless Chromium Visual QA, GitHub Actions Release Workflow |
 
 ---
 
@@ -197,8 +198,17 @@ LoL Draft Engine 2.1 полностью сохраняет и развивает
    ```powershell
    Get-FileHash -Algorithm SHA256 .\<имя-файла>
    ```
-   *(Установщики не имеют коммерческой цифровой подписи Authenticode; встроенная автоустановка обновлений отключена — приложение только проверяет метаданные релизов GitHub.)*
+   *(Установщики не имеют коммерческой подписи Windows Authenticode; встроенный Tauri Updater проверяет пакеты обновлений отдельной криптографической подписью Minisign через `.sig` и `latest.json`.)*
 4. Запустите `lol-draft-engine.exe` или откройте приложение из меню «Пуск».
+
+### Автоматические обновления
+
+- Приложение проверяет официальный репозиторий **`senyor-egor-pomidor/lol-draft-engine`** автоматически в фоне после запуска и каждые 6 часов, не блокируя старт и не открывая модальное окно принудительно.
+- Ручная настройка репозитория, ссылок или токенов не требуется. При наличии новой версии на кнопке в шапке появляется аккуратный индикатор, а установка всегда требует подтверждения пользователя.
+- Доступны два канала: **Stable** (по умолчанию — только стабильные релизы) и **Beta** (добровольно — предварительные и RC-сборки). Откат на более старую версию запрещён.
+- Перед установкой автоматически завершается активная сессия Map Mirror, при незавершённом драфте запрашивается подтверждение, а пользовательские настройки и профили Map Mirror в `%APPDATA%` сохраняются.
+
+Подробная документация по обновлениям: [UPDATER_ARCHITECTURE.md](UPDATER_ARCHITECTURE.md) · [UPDATER_SETUP.md](UPDATER_SETUP.md) · [RELEASE_WORKFLOW.md](RELEASE_WORKFLOW.md) · [UPDATER_TESTS.md](UPDATER_TESTS.md).
 
 ---
 
@@ -277,7 +287,7 @@ node companion/server.mjs
 - **2.1.0-rc.1** *(текущий этап)* — нативный экспериментальный модуль Map Mirror (WGC + D3D11 + DXGI), 5 экранов настройки, пресет Top Center, профили в AppData, честная телеметрия, полировка интерфейса и визуальная документация.
 - **Далее** — получение официальных ответов от Riot Games и Valve, полевая приёмка на 4 физических мониторах со смешанным DPI, проверка поведения при сне/отключении кабелей, модерируемые сессии с капитанами Clash.
 
-Подробная дорожная карта и документы проекта: [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [RELEASE_2.1_RC1.md](RELEASE_2.1_RC1.md) · [MAP_MIRROR_NATIVE_QA.md](MAP_MIRROR_NATIVE_QA.md) · [MAP_MIRROR_INTEGRATION_AUDIT.md](MAP_MIRROR_INTEGRATION_AUDIT.md) · [AUDIT.md](AUDIT.md).
+Подробная дорожная карта и документы проекта: [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [RELEASE_2.1_RC1.md](RELEASE_2.1_RC1.md) · [UPDATER_ARCHITECTURE.md](UPDATER_ARCHITECTURE.md) · [UPDATER_SETUP.md](UPDATER_SETUP.md) · [RELEASE_WORKFLOW.md](RELEASE_WORKFLOW.md) · [UPDATER_TESTS.md](UPDATER_TESTS.md) · [MAP_MIRROR_NATIVE_QA.md](MAP_MIRROR_NATIVE_QA.md) · [MAP_MIRROR_INTEGRATION_AUDIT.md](MAP_MIRROR_INTEGRATION_AUDIT.md) · [AUDIT.md](AUDIT.md).
 
 ---
 

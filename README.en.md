@@ -3,7 +3,7 @@
 </div>
 
 <p align="center">
-  <img src="showcase/2.1/01-hero.png" alt="LoL Draft Engine 2.1 — Desktop Workspace and Map Mirror" width="100%" />
+  <img src="showcase/2.1/01-hero.en.png" alt="LoL Draft Engine 2.1 — Desktop Workspace and Map Mirror" width="100%" />
 </p>
 
 # LoL Draft Engine 2.1
@@ -41,7 +41,8 @@ LoL Draft Engine 2.1 preserves and builds directly on the **2.0** desktop releas
 - **Isolated Rust GPU Pipeline** — captures the chosen monitor via Windows Graphics Capture (`CreateForMonitor`), crops and scales on the GPU with Direct3D 11 (`CopySubresourceRegion` + `scale.hlsl`), and presents via non-blocking DXGI Flip-Discard (`Present(0)`) into a borderless window (`SW_SHOWNOACTIVATE`, `WDA_EXCLUDEFROMCAPTURE`).
 - **`Top Center` Hero Preset & Persistent Profiles** — positions the output frame horizontally centered at the top edge of the target monitor (designed for placing the mirrored region directly underneath an upper ultrawide monitor), with built-in *League of Legends*, *Dota 2*, and *Custom* presets plus user profiles stored in `%APPDATA%`.
 - **Honest Native Telemetry** — displays measured FPS, CPU usage, Working Set RAM, dropped frames, CPU processing time, and frame age only when supplied by the native Rust backend; browser demo mode is strictly isolated behind explicit `?demo=1`.
-- **UI Polish & Release Semver Fix** — refined native telemetry layout, eliminated output preview label overlap, added experimental disclosure, and fixed prerelease-vs-stable version comparison (`2.1.0-rc.1` vs `2.1.0`) in the GitHub release checker.
+- **Native Signed Updater (Tauri 2)** — built-in updates via `tauri-plugin-updater` and GitHub Releases with zero manual `user/repo` setup: non-blocking startup check + 6-hour periodic check, **Stable** (default) and **Beta** (opt-in) channels, mandatory Minisign cryptographic signature verification, explicit user consent, download progress and cancellation, graceful Map Mirror shutdown, and active-draft warning before restart.
+- **Redesigned Updates Modal & Release Automation** — six clean user-facing states (up to date, update available, downloading, ready to install, human-readable error with collapsible details, neutral no-releases state), subtle header badge, full six-theme consistency, and a signed Windows x64 GitHub Actions release workflow.
 
 ---
 
@@ -150,11 +151,11 @@ Further technical details: [MAP_MIRROR_ARCHITECTURE.md](MAP_MIRROR_ARCHITECTURE.
 
 | Layer | Technologies |
 |---|---|
-| **Desktop Shell & Native Backend** | Tauri 2 (`2.12.7`), Rust (edition 2021), Tokio, Serde, Semver, Reqwest (`rustls-tls`) |
+| **Desktop Shell & Native Backend** | Tauri 2 (`tauri-plugin-updater`, `tauri-plugin-process`), Rust (edition 2021), Tokio, Serde, Semver, Reqwest (`rustls-tls`) |
 | **Windows Capture & GPU Pipeline** | `windows` crate `0.62.2` — Windows Graphics Capture (WGC), Direct3D 11, DXGI Flip-Discard, HLSL (`scale.hlsl`), Per-Monitor DPI v2 |
 | **Frontend & Design System** | React 18, TypeScript 5.6, Vite 6.4.6, Tailwind CSS 4, Lucide React, CSS custom properties (`draft-tokens.json`) |
 | **Mobile Companion** | Standalone Node.js HTTPS service (`companion/server.mjs`) with one-time pairing and session expiry |
-| **Verification** | `node --test` (24 tests: draft, regressions, companion, Map Mirror UI/native), `cargo test` (9 unit tests + 2 hardware-gated tests), Headless Chromium Visual QA |
+| **Verification & CI** | `node --test` (27 tests: draft, regressions, companion, Map Mirror, updater), `cargo test` (12 unit/integration tests + 2 hardware-gated tests), Headless Chromium Visual QA, GitHub Actions Release Workflow |
 
 ---
 
@@ -197,8 +198,17 @@ Verified native measurements of the production `gpu::run` pipeline (WGC + D3D11 
    ```powershell
    Get-FileHash -Algorithm SHA256 .\<downloaded-file>
    ```
-   *(Installers are not Authenticode-signed; automatic self-updating is disabled — the app checks GitHub release metadata only.)*
+   *(Installers are not Authenticode-signed; in-app updates verify update packages using Tauri's Minisign cryptographic signatures via `.sig` and `latest.json`.)*
 4. Launch `lol-draft-engine.exe` or open **LoL Draft Engine** from the Start menu.
+
+### Automatic Updates
+
+- The app checks the official repository **`senyor-egor-pomidor/lol-draft-engine`** silently in the background after startup and every 6 hours without blocking launch or popping up intrusive dialogs.
+- No manual repository path, URL, or token entry is required. When an eligible version is available, a subtle indicator dot appears on the header update button; downloading and installing always require explicit user confirmation.
+- Two channels are supported: **Stable** (default — stable releases only) and **Beta** (opt-in — RC and prerelease builds). Accidental downgrades are blocked.
+- Before installing, any active Map Mirror session is shut down cleanly, an active draft triggers an explicit warning, and user settings plus Map Mirror profiles in `%APPDATA%` are preserved.
+
+Updater documentation: [UPDATER_ARCHITECTURE.md](UPDATER_ARCHITECTURE.md) · [UPDATER_SETUP.md](UPDATER_SETUP.md) · [RELEASE_WORKFLOW.md](RELEASE_WORKFLOW.md) · [UPDATER_TESTS.md](UPDATER_TESTS.md).
 
 ---
 
@@ -277,7 +287,7 @@ Open the private loopback Desktop URL printed by the server, open **Companion** 
 - **2.1.0-rc.1** *(current)* — experimental native Map Mirror (WGC + D3D11 + DXGI), 5-screen UI, `Top Center` preset, AppData profile persistence, honest native telemetry, UI polish, and GitHub showcase.
 - **Next** — responses from Riot Games & Valve, physical 4-monitor + mixed-DPI field acceptance, sleep/hot-plug soak validation, and moderated Clash captain sessions.
 
-Project documentation: [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [RELEASE_2.1_RC1.md](RELEASE_2.1_RC1.md) · [MAP_MIRROR_NATIVE_QA.md](MAP_MIRROR_NATIVE_QA.md) · [MAP_MIRROR_INTEGRATION_AUDIT.md](MAP_MIRROR_INTEGRATION_AUDIT.md) · [AUDIT.md](AUDIT.md).
+Project documentation: [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [RELEASE_2.1_RC1.md](RELEASE_2.1_RC1.md) · [UPDATER_ARCHITECTURE.md](UPDATER_ARCHITECTURE.md) · [UPDATER_SETUP.md](UPDATER_SETUP.md) · [RELEASE_WORKFLOW.md](RELEASE_WORKFLOW.md) · [UPDATER_TESTS.md](UPDATER_TESTS.md) · [MAP_MIRROR_NATIVE_QA.md](MAP_MIRROR_NATIVE_QA.md) · [MAP_MIRROR_INTEGRATION_AUDIT.md](MAP_MIRROR_INTEGRATION_AUDIT.md) · [AUDIT.md](AUDIT.md).
 
 ---
 

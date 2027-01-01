@@ -46,7 +46,8 @@ export interface UpdateInfo {
 }
 
 export type ThemeId = "japan" | "pine" | "zaun" | "sakura" | "obsidian" | "demacia";
-export type TabId = "DRAFT" | "LIVE" | "CLASH" | "TRAIN" | "POOL";
+export type TabId = "DRAFT" | "LIVE" | "CLASH" | "TRAIN" | "POOL" | "MIRROR";
+export type MirrorNavStatus = "idle" | "starting" | "running" | "paused" | "error";
 
 export interface ThemeTokens {
   id: ThemeId;

@@ -11,6 +11,7 @@ import {
 } from "../data/champions";
 import {
   LcuSnapshot,
+  MirrorNavStatus,
   THEMES,
   TabId,
   ThemeId,
@@ -35,10 +36,22 @@ function loadPool(): Set<string> {
 
 function loadTheme(): ThemeId {
   try {
+    const param = new URLSearchParams(window.location.search).get("theme") as ThemeId | null;
+    if (param && param in THEMES) return param;
     const t = localStorage.getItem(THEME_KEY) as ThemeId | null;
     if (t && t in THEMES) return t;
   } catch { /* */ }
   return "obsidian";
+}
+
+function loadInitialTab(): TabId {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("tab")?.toUpperCase();
+    if (raw === "DRAFT" || raw === "LIVE" || raw === "CLASH" || raw === "TRAIN" || raw === "POOL" || raw === "MIRROR") {
+      return raw;
+    }
+  } catch { /* */ }
+  return "DRAFT";
 }
 
 interface AppContextValue {
@@ -51,6 +64,8 @@ interface AppContextValue {
   selectTheme: (next: ThemeId) => void;
   tab: TabId;
   setTab: (t: TabId) => void;
+  mirrorSessionStatus: MirrorNavStatus;
+  setMirrorSessionStatus: (s: MirrorNavStatus) => void;
   lcu: LcuSnapshot;
   lcuError: boolean;
   isLive: boolean;
@@ -127,7 +142,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
   const th = THEMES[themeId];
-  const [tab, setTab] = useState<TabId>("DRAFT");
+  const [tab, setTab] = useState<TabId>(loadInitialTab);
+  const [mirrorSessionStatus, setMirrorSessionStatus] = useState<MirrorNavStatus>("idle");
   const [pinned, setPinned] = useState(false);
 
   const [lcu, setLcu] = useState<LcuSnapshot>(() =>
@@ -360,6 +376,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     selectTheme,
     tab,
     setTab,
+    mirrorSessionStatus,
+    setMirrorSessionStatus,
     lcu,
     lcuError,
     isLive,

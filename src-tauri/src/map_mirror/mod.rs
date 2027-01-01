@@ -55,7 +55,7 @@ impl Engine {
     }
 }
 pub(super) struct Session {
-    app: AppHandle,
+    app: Option<AppHandle>,
     status: Arc<Mutex<Status>>,
     cancel: Arc<AtomicBool>,
     profile: Option<Profile>,
@@ -80,7 +80,13 @@ impl Session {
             };
             s.clone()
         };
-        let _ = self.app.emit_to("main", "map-mirror-status", snapshot);
+        if let Some(app) = &self.app {
+            let _ = app.emit_to("main", "map-mirror-status", &snapshot);
+        }
+        #[cfg(test)]
+        if self.app.is_none() {
+            println!("SAMPLE {}", serde_json::to_string(&snapshot).unwrap());
+        }
     }
 }
 fn launch(
@@ -99,7 +105,7 @@ fn launch(
     stop(&mut slot);
     let cancel = Arc::new(AtomicBool::new(false));
     let session = Session {
-        app,
+        app: Some(app),
         status: engine.status.clone(),
         cancel: cancel.clone(),
         profile,
@@ -232,3 +238,7 @@ pub fn map_mirror_save(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bench;
+pub mod editor;

@@ -151,9 +151,9 @@ impl Profile {
         let (dx, dy) = ((t.width - bw) as i32, (t.height - bh) as i32);
         let (x, y) = match self.placement.as_str() {
             "custom" => (self.x, self.y),
-            "topCenter" => (dx / 2, 0),
-            "bottomCenter" => (dx / 2, dy),
-            _ => (dx / 2, dy / 2),
+            "topCenter" => ((dx + 1) / 2, 0),
+            "bottomCenter" => ((dx + 1) / 2, dy),
+            _ => ((dx + 1) / 2, (dy + 1) / 2),
         };
         if x < 0 || y < 0 || x > dx || y > dy {
             return Err("Вывод выходит за границы монитора".into());

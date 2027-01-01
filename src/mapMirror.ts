@@ -32,7 +32,7 @@ export type Profile = {
 
 export type Status = {
   revision: number;
-  phase: "idle" | "selecting" | "starting" | "running" | "recovering" | "error";
+  phase: "idle" | "paused" | "selecting" | "starting" | "running" | "recovering" | "error";
   error: string | null;
   profile: Profile | null;
   stats: Stats | null;
@@ -48,7 +48,7 @@ export type Stats = {
 };
 
 // Physical source-local pixels. Never add virtual desktop offsets or WebView DPI.
-export function normalizeCrop(r: Rect, source: Monitor): Rect {
+export function normalizeCrop(r: Rect, source: Pick<Monitor, "width" | "height">): Rect {
   return {
     x: r.x / source.width,
     y: r.y / source.height,
@@ -57,7 +57,7 @@ export function normalizeCrop(r: Rect, source: Monitor): Rect {
   };
 }
 
-export function pixelCrop(r: Rect, source: Monitor, square: boolean): Rect {
+export function pixelCrop(r: Rect, source: Pick<Monitor, "width" | "height">, square: boolean): Rect {
   const x = Math.round(r.x * source.width);
   const y = Math.round(r.y * source.height);
   const width = Math.round((r.x + r.width) * source.width) - x;
@@ -67,6 +67,9 @@ export function pixelCrop(r: Rect, source: Monitor, square: boolean): Rect {
 }
 
 export const mapMirror = {
+  editor: () => invoke<unknown>("map_mirror_editor"),
+  saveEditor: (value: unknown) => invoke<void>("map_mirror_save_editor", { value }),
+  pause: () => invoke<void>("map_mirror_pause"),
   monitors: () => invoke<Monitor[]>("map_mirror_monitors"),
   profiles: () => invoke<Profile[]>("map_mirror_profiles"),
   save: (profiles: Profile[]) => invoke<void>("map_mirror_save", { profiles }),

@@ -6,6 +6,7 @@ import {
   Download,
   Minus,
   Palette,
+  PictureInPicture2,
   Pin,
   Radio,
   Smartphone,
@@ -24,6 +25,7 @@ export function Header() {
     selectTheme,
     tab,
     setTab,
+    mirrorSessionStatus,
     lcu,
     lcuError,
     isLive,
@@ -66,7 +68,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {tab !== "DRAFT" && <button
+          {tab !== "DRAFT" && tab !== "MIRROR" && <button
             type="button"
             onClick={openRemoteModal}
             title="Управление с телефона по Wi-Fi"
@@ -164,8 +166,8 @@ export function Header() {
       </div>
 
       {/* Status + Tabs */}
-      <div className={`px-4 pt-3 pb-3 ${th.headerBg} border-b ${th.border} shrink-0 space-y-2.5`}>
-        {tab !== "DRAFT" && <div className="flex items-center gap-2.5">
+      <div className={`px-3 sm:px-4 pt-2.5 pb-2.5 ${th.headerBg} border-b ${th.border} shrink-0 space-y-2.5`}>
+        {tab !== "DRAFT" && tab !== "MIRROR" && <div className="flex items-center gap-2.5">
           <span
             className={`w-3 h-3 rounded-full shrink-0 ${
               lcu.connected
@@ -236,7 +238,7 @@ export function Header() {
           )}
         </div>}
 
-        <div className={`grid grid-cols-5 gap-1 ${th.insetBg} p-1.5 rounded-2xl border ${th.border}`}>
+        <div className={`flex sm:grid sm:grid-cols-6 gap-1 ${th.insetBg} p-1.5 rounded-2xl border ${th.border}`}>
           {(
             [
               { id: "DRAFT" as TabId, label: "Драфт", icon: Swords },
@@ -244,20 +246,38 @@ export function Header() {
               { id: "CLASH" as TabId, label: "Клеш", icon: Trophy },
               { id: "TRAIN" as TabId, label: "Тренировка", icon: Compass },
               { id: "POOL" as TabId, label: `Пул (${pool.size})`, icon: Crown },
+              { id: "MIRROR" as TabId, label: "Карта", icon: PictureInPicture2 },
             ] as const
           ).map((t) => {
             const active = tab === t.id;
+            const mirrorDot =
+              t.id === "MIRROR" && mirrorSessionStatus === "running"
+                ? "var(--d-success)"
+                : t.id === "MIRROR" && mirrorSessionStatus === "paused"
+                  ? "var(--d-warning)"
+                  : t.id === "MIRROR" && mirrorSessionStatus === "error"
+                    ? "var(--d-error)"
+                    : null;
             return (
               <button
                 type="button"
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 aria-current={active ? "page" : undefined}
-                className={`py-2.5 rounded-xl text-[11px] sm:text-[13px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer ${
+                title={t.id === "MIRROR" ? "Map Mirror — зеркало мини-карты" : undefined}
+                className={`flex-auto sm:flex-initial py-2.5 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-[13px] font-extrabold flex items-center justify-center gap-1 whitespace-nowrap transition cursor-pointer ${
                   active ? `${th.accent} shadow-sm` : `${th.muted} hover:opacity-85`
                 }`}
               >
-                <t.icon className="hidden sm:block w-4 h-4" /> {t.label}
+                <t.icon className="hidden md:block w-4 h-4 shrink-0" />
+                <span>{t.label}</span>
+                {mirrorDot && (
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${active ? "ring-1 ring-[var(--d-onAccent)]/80" : ""}`}
+                    style={{ backgroundColor: mirrorDot }}
+                    aria-label={`Статус Map Mirror: ${mirrorSessionStatus}`}
+                  />
+                )}
               </button>
             );
           })}

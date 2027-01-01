@@ -1,4 +1,8 @@
-# LoL Draft Engine 2.0
+# LoL Draft Engine 2.1 RC1
+
+[Сборка и проверка RC1](RELEASE_2.1_RC1.md) · [Настройка карты](MAP_MIRROR_SETUP_RU.md)
+
+## Базовые возможности 2.0
 
 Рабочее пространство капитана Clash для League of Legends. Desktop-приложение на Tauri, Rust и React помогает следить за ходом, сравнивать составы и обсуждать выбор чемпиона.
 

@@ -49,6 +49,10 @@ pub struct Metrics {
     start: Instant,
     previous: Option<f64>,
     frames: u64,
+    #[cfg(test)]
+    last: Option<Instant>,
+    #[cfg(test)]
+    intervals: Vec<f64>,
     pub dropped: u64,
     work: Duration,
     latency: Option<f64>,
@@ -59,6 +63,10 @@ impl Metrics {
             start: Instant::now(),
             previous: cpu(),
             frames: 0,
+            #[cfg(test)]
+            last: None,
+            #[cfg(test)]
+            intervals: Vec::new(),
             dropped: 0,
             work: Duration::ZERO,
             latency: None,
@@ -66,6 +74,10 @@ impl Metrics {
     }
     pub fn presented(&mut self, elapsed: Duration, timestamp: Option<i64>) {
         self.frames += 1;
+        #[cfg(test)]
+        if let Some(last) = self.last.replace(Instant::now()) {
+            self.intervals.push(last.elapsed().as_secs_f64() * 1000.);
+        }
         self.work += elapsed;
         self.latency = timestamp.and_then(age);
     }
@@ -73,6 +85,11 @@ impl Metrics {
         let seconds = self.start.elapsed().as_secs_f64();
         if seconds < 1. {
             return None;
+        }
+        #[cfg(test)]
+        {
+            println!("PACE {:?}", self.intervals);
+            self.intervals.clear();
         }
         let now = cpu();
         let cpu_percent = now.zip(self.previous).and_then(|(a, b)| {

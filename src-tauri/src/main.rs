@@ -34,6 +34,9 @@ fn main() {
             map_mirror::map_mirror_select,
             map_mirror::map_mirror_start,
             map_mirror::map_mirror_stop,
+            map_mirror::editor::map_mirror_editor,
+            map_mirror::editor::map_mirror_save_editor,
+            map_mirror::editor::map_mirror_pause,
             map_mirror::map_mirror_status
         ])
         .build(tauri::generate_context!())

@@ -47,7 +47,7 @@ impl Capture {
         if fps > 0 {
             // Optional on recent Windows builds. Keep the local limiter on all builds.
             let _ = session.SetMinUpdateInterval(windows::Foundation::TimeSpan {
-                Duration: 10_000_000 / i64::from(fps),
+                Duration: 5_000_000 / i64::from(fps),
             });
         }
         let closed = Arc::new(AtomicBool::new(false));
@@ -237,7 +237,11 @@ unsafe fn stream(
                 } else {
                     metrics.dropped += 1
                 }
-                next = start + interval;
+                next = if interval.is_zero() || start.duration_since(next) >= interval {
+                    start + interval
+                } else {
+                    next + interval
+                };
                 pending = None;
             }
         }
@@ -323,7 +327,8 @@ fn synthetic_window_restart() {
                 color: [0., 0., 0., 1.],
             };
             let out = Window::create(window, false, false).unwrap();
-            let renderer = Renderer::new(out.0, layout).unwrap();
+            let mut renderer = Renderer::new(out.0, layout).unwrap();
+            renderer.verify_pattern = true;
             let item: GraphicsCaptureItem =
                 factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
                     .unwrap()

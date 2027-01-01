@@ -10,14 +10,15 @@ pub struct UpdateInfo {
     pub error: Option<String>,
 }
 
-fn parse_semver(v: &str) -> (u32, u32, u32) {
-    let clean = v.trim().trim_start_matches('v').trim_start_matches('V');
-    let mut parts = clean.split('.').map(|s| s.parse::<u32>().unwrap_or(0));
-    (
-        parts.next().unwrap_or(0),
-        parts.next().unwrap_or(0),
-        parts.next().unwrap_or(0),
-    )
+fn parse_semver(v: &str) -> Option<semver::Version> {
+    semver::Version::parse(v.trim().trim_start_matches(['v', 'V'])).ok()
+}
+
+#[test]
+fn stable_release_follows_rc() {
+    assert!(parse_semver("v2.1.0") > parse_semver("2.1.0-rc.1"));
+    assert!(parse_semver("2.1.0-rc.1") > parse_semver("2.0.0"));
+    assert!(parse_semver("unknown").is_none());
 }
 
 pub async fn check_github_release(repo: &str) -> UpdateInfo {
@@ -52,7 +53,10 @@ pub async fn check_github_release(repo: &str) -> UpdateInfo {
         }
     };
 
-    let url = format!("https://api.github.com/repos/{}/releases/latest", repo_clean);
+    let url = format!(
+        "https://api.github.com/repos/{}/releases/latest",
+        repo_clean
+    );
     let resp = match client.get(&url).send().await {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
@@ -119,7 +123,10 @@ pub async fn check_github_release(repo: &str) -> UpdateInfo {
 
     let cur_v = parse_semver(&current);
     let lat_v = parse_semver(&tag);
-    let has_update = lat_v > cur_v && download_url.is_some();
+    let has_update = lat_v
+        .zip(cur_v)
+        .is_some_and(|(latest, current)| latest.cmp_precedence(&current).is_gt())
+        && download_url.is_some();
 
     UpdateInfo {
         has_update,

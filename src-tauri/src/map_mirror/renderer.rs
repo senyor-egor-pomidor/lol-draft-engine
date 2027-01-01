@@ -19,6 +19,8 @@ pub struct Renderer {
     texture: ID3D11Texture2D,
     srv: ID3D11ShaderResourceView,
     layout: Layout,
+    #[cfg(test)]
+    pub verify_pattern: bool,
 }
 unsafe fn shader(entry: PCSTR, model: PCSTR) -> Result<ID3DBlob> {
     let source = include_bytes!("scale.hlsl");
@@ -145,6 +147,8 @@ impl Renderer {
             texture,
             srv: srv.unwrap(),
             layout,
+            #[cfg(test)]
+            verify_pattern: false,
         })
     }
     pub unsafe fn draw(&self, input: &ID3D11Texture2D) -> Result<bool> {
@@ -176,7 +180,9 @@ impl Renderer {
         self.ctx.Draw(3, 0);
         self.ctx.PSSetShaderResources(0, Some(&[None]));
         #[cfg(test)]
-        self.check_test_pattern()?;
+        if self.verify_pattern {
+            self.check_test_pattern()?;
+        }
         let hr = self.chain.Present(0, DXGI_PRESENT_DO_NOT_WAIT);
         if hr == DXGI_ERROR_WAS_STILL_DRAWING || hr == DXGI_STATUS_OCCLUDED {
             return Ok(false);

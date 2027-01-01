@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   CHAMPIONS,
@@ -11,16 +12,29 @@ import {
 } from "../data/champions";
 import {
   LcuSnapshot,
+  MirrorNavStatus,
   THEMES,
   TabId,
   ThemeId,
   ThemeTokens,
-  UpdateInfo,
 } from "../types/app";
+import {
+  APP_VERSION_FALLBACK,
+  UPDATE_CHECK_INTERVAL_MS,
+  UpdateChannel,
+  UpdaterCheckResult,
+  UpdaterConfigInfo,
+  UpdaterDownloadResult,
+  UpdaterProgressEvent,
+  UpdaterUiState,
+  buildDemoUpdaterState,
+  loadUpdateChannel,
+  mapCheckResultToUiState,
+  saveUpdateChannel,
+} from "../features/updater/updaterModel";
 
 const POOL_KEY = "lol_draft_v3_pool";
 const THEME_KEY = "lol_draft_theme";
-const REPO_KEY = "lol_draft_github_repo";
 
 function loadPool(): Set<string> {
   try {
@@ -35,10 +49,22 @@ function loadPool(): Set<string> {
 
 function loadTheme(): ThemeId {
   try {
+    const param = new URLSearchParams(window.location.search).get("theme") as ThemeId | null;
+    if (param && param in THEMES) return param;
     const t = localStorage.getItem(THEME_KEY) as ThemeId | null;
     if (t && t in THEMES) return t;
   } catch { /* */ }
   return "obsidian";
+}
+
+function loadInitialTab(): TabId {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("tab")?.toUpperCase();
+    if (raw === "DRAFT" || raw === "LIVE" || raw === "CLASH" || raw === "TRAIN" || raw === "POOL" || raw === "MIRROR") {
+      return raw;
+    }
+  } catch { /* */ }
+  return "DRAFT";
 }
 
 interface AppContextValue {
@@ -51,6 +77,10 @@ interface AppContextValue {
   selectTheme: (next: ThemeId) => void;
   tab: TabId;
   setTab: (t: TabId) => void;
+  mirrorSessionStatus: MirrorNavStatus;
+  setMirrorSessionStatus: (s: MirrorNavStatus) => void;
+  hasActiveDraft: boolean;
+  setHasActiveDraft: (v: boolean) => void;
   lcu: LcuSnapshot;
   lcuError: boolean;
   isLive: boolean;
@@ -67,10 +97,14 @@ interface AppContextValue {
   openRemoteModal: () => void;
   updateModalOpen: boolean;
   setUpdateModalOpen: (v: boolean) => void;
-  githubRepo: string;
-  setGithubRepo: (r: string) => void;
-  updateInfo: UpdateInfo | null;
-  checkUpdate: () => void;
+  updateChannel: UpdateChannel;
+  setUpdateChannel: (ch: UpdateChannel) => void;
+  updaterState: UpdaterUiState;
+  hasAvailableUpdate: boolean;
+  checkForUpdates: (opts?: { silent?: boolean; channel?: UpdateChannel }) => Promise<void>;
+  downloadUpdate: () => Promise<void>;
+  cancelUpdateDownload: () => Promise<void>;
+  installAndRestartUpdate: () => Promise<void>;
   opggMatchups: Record<string, number>;
   opggGames: Record<string, number>;
   opggLiveActive: boolean;
@@ -118,8 +152,12 @@ const DEMO_LCU: LcuSnapshot = {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const isDemo = useMemo(
-    () => new URLSearchParams(window.location.search).get("demo") === "1",
+    () => !isTauri() && new URLSearchParams(window.location.search).get("demo") === "1",
     []
+  );
+  const demoUpdaterParam = useMemo(
+    () => (isDemo ? new URLSearchParams(window.location.search).get("updater") : null),
+    [isDemo]
   );
 
   const [catalog, setCatalog] = useState<DdragonCatalog | null>(null);
@@ -127,7 +165,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
   const th = THEMES[themeId];
-  const [tab, setTab] = useState<TabId>("DRAFT");
+  const [tab, setTab] = useState<TabId>(loadInitialTab);
+  const [mirrorSessionStatus, setMirrorSessionStatus] = useState<MirrorNavStatus>("idle");
+  const [hasActiveDraft, setHasActiveDraft] = useState(false);
   const [pinned, setPinned] = useState(false);
 
   const [lcu, setLcu] = useState<LcuSnapshot>(() =>
@@ -145,12 +185,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [pool, setPool] = useState<Set<string>>(() => (isDemo ? DEMO_POOL : loadPool()));
   const [seeded, setSeeded] = useState(false);
-
   const [remoteModalOpen, setRemoteModalOpen] = useState(false);
 
-  const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [githubRepo, setGithubRepoState] = useState(() => localStorage.getItem(REPO_KEY) || "");
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  // Native Updater state (zero user repo input, Stable default / Beta opt-in)
+  const [updateModalOpen, setUpdateModalOpen] = useState(() => Boolean(demoUpdaterParam));
+  const [updateChannel, setUpdateChannelState] = useState<UpdateChannel>(() =>
+    loadUpdateChannel(typeof localStorage !== "undefined" ? localStorage : undefined)
+  );
+  const [appVersion, setAppVersion] = useState(APP_VERSION_FALLBACK);
+  const [updaterState, setUpdaterState] = useState<UpdaterUiState>(() =>
+    demoUpdaterParam
+      ? buildDemoUpdaterState(demoUpdaterParam, "stable")
+      : {
+          status: "idle",
+          channel: loadUpdateChannel(typeof localStorage !== "undefined" ? localStorage : undefined),
+          currentVersion: APP_VERSION_FALLBACK,
+          checkedAt: null,
+        }
+  );
+  const updaterCheckInFlightRef = useRef(false);
 
   const [opggMatchups, setOpggMatchups] = useState<Record<string, number>>({});
   const [opggGames, setOpggGames] = useState<Record<string, number>>({});
@@ -166,25 +219,262 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(THEME_KEY, next);
   }, []);
 
-  const setGithubRepo = useCallback((r: string) => {
-    setGithubRepoState(r);
-    localStorage.setItem(REPO_KEY, r);
-  }, []);
-
   useEffect(() => {
     fetchLiveDdragonCatalog().then((c) => {
       if (c) setCatalog(c);
     });
   }, []);
 
+  // Load installed app version from Rust once on startup (non-blocking)
   useEffect(() => {
-    if (!githubRepo.includes("/")) return;
-    invoke<UpdateInfo>("check_github_update", { repo: githubRepo })
-      .then((res) => {
-        if (res?.has_update) setUpdateInfo(res);
+    if (!isTauri()) return;
+    invoke<UpdaterConfigInfo>("updater_get_config")
+      .then((cfg) => {
+        if (cfg?.current_version) {
+          setAppVersion(cfg.current_version);
+          setUpdaterState((prev) =>
+            prev.status === "idle" ? { ...prev, currentVersion: cfg.current_version } : prev
+          );
+        }
       })
       .catch(() => {});
-  }, [githubRepo]);
+  }, []);
+
+  const checkForUpdates = useCallback(
+    async (opts?: { silent?: boolean; channel?: UpdateChannel }) => {
+      const targetChannel = opts?.channel ?? updateChannel;
+      if (updaterCheckInFlightRef.current) return;
+
+      if (!isTauri()) {
+        if (isDemo) {
+          setUpdaterState(buildDemoUpdaterState(demoUpdaterParam || "up_to_date", targetChannel));
+        } else {
+          setUpdaterState({
+            status: "no_releases",
+            channel: targetChannel,
+            currentVersion: appVersion,
+            message: "Автоматические обновления доступны в установленном Desktop-приложении Windows.",
+            checkedAt: String(Math.floor(Date.now() / 1000)),
+          });
+        }
+        return;
+      }
+
+      updaterCheckInFlightRef.current = true;
+      if (!opts?.silent) {
+        setUpdaterState((prev) => ({
+          status: "checking",
+          channel: targetChannel,
+          currentVersion: prev.currentVersion || appVersion,
+          checkedAt: "checkedAt" in prev ? prev.checkedAt : null,
+        }));
+      }
+
+      try {
+        const res = await invoke<UpdaterCheckResult>("updater_check", {
+          channel: targetChannel,
+        });
+        const nextState = mapCheckResultToUiState(res);
+        setUpdaterState((prev) => {
+          // During silent background checks, don't overwrite an active download or ready-to-install state
+          if (opts?.silent && (prev.status === "downloading" || prev.status === "ready_to_install" || prev.status === "installing")) {
+            return prev;
+          }
+          // During silent background checks offline, preserve quiet idle/up_to_date without bothering the user
+          if (opts?.silent && nextState.status === "error" && prev.status === "idle") {
+            return nextState;
+          }
+          return nextState;
+        });
+      } catch (err) {
+        if (!opts?.silent) {
+          setUpdaterState({
+            status: "error",
+            channel: targetChannel,
+            currentVersion: appVersion,
+            message: "Не удалось выполнить проверку обновлений. Попробуйте позже.",
+            technicalDetails: err instanceof Error ? err.message : String(err),
+            checkedAt: String(Math.floor(Date.now() / 1000)),
+          });
+        }
+      } finally {
+        updaterCheckInFlightRef.current = false;
+      }
+    },
+    [updateChannel, isDemo, demoUpdaterParam, appVersion]
+  );
+
+  const setUpdateChannel = useCallback(
+    (next: UpdateChannel) => {
+      setUpdateChannelState(next);
+      saveUpdateChannel(next, typeof localStorage !== "undefined" ? localStorage : undefined);
+      void checkForUpdates({ silent: false, channel: next });
+    },
+    [checkForUpdates]
+  );
+
+  // Automatic non-blocking background check on startup + every 6 hours
+  useEffect(() => {
+    if (!isTauri()) return;
+    const startupTimer = window.setTimeout(() => {
+      void checkForUpdates({ silent: true });
+    }, 1800);
+    const periodicTimer = window.setInterval(() => {
+      void checkForUpdates({ silent: true });
+    }, UPDATE_CHECK_INTERVAL_MS);
+    return () => {
+      window.clearTimeout(startupTimer);
+      window.clearInterval(periodicTimer);
+    };
+  }, [checkForUpdates]);
+
+  // Trigger a fresh check when user manually opens modal and no check has run yet
+  useEffect(() => {
+    if (updateModalOpen && updaterState.status === "idle") {
+      void checkForUpdates({ silent: false });
+    }
+  }, [updateModalOpen, updaterState.status, checkForUpdates]);
+
+  // Subscribe to native download progress events from Rust
+  useEffect(() => {
+    if (!isTauri()) return;
+    let alive = true;
+    let off: (() => void) | undefined;
+    listen<UpdaterProgressEvent>("updater-progress", (evt) => {
+      if (!alive) return;
+      const p = evt.payload;
+      if (p.phase === "downloading") {
+        setUpdaterState((prev) => {
+          if (prev.status !== "downloading" && prev.status !== "update_available") return prev;
+          return {
+            status: "downloading",
+            channel: prev.channel,
+            currentVersion: prev.currentVersion,
+            availableVersion: prev.availableVersion,
+            downloadedBytes: p.downloaded_bytes,
+            totalBytes: p.total_bytes ?? prev.sizeBytes,
+            percent: p.percent,
+            pubDate: prev.pubDate,
+            notes: prev.notes,
+            sizeBytes: p.total_bytes ?? prev.sizeBytes,
+            canInstall: prev.canInstall,
+            signingConfigured: prev.signingConfigured,
+            checkedAt: prev.checkedAt,
+          };
+        });
+      }
+    }).then((unlisten) => {
+      if (!alive) unlisten();
+      else off = unlisten;
+    });
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, []);
+
+  const downloadUpdate = useCallback(async () => {
+    if (updaterState.status !== "update_available") return;
+    const snap = updaterState;
+    setUpdaterState({
+      status: "downloading",
+      channel: snap.channel,
+      currentVersion: snap.currentVersion,
+      availableVersion: snap.availableVersion,
+      downloadedBytes: 0,
+      totalBytes: snap.sizeBytes,
+      percent: 0,
+      pubDate: snap.pubDate,
+      notes: snap.notes,
+      sizeBytes: snap.sizeBytes,
+      canInstall: snap.canInstall,
+      signingConfigured: snap.signingConfigured,
+      checkedAt: snap.checkedAt,
+    });
+
+    if (!isTauri()) {
+      setUpdaterState({
+        status: "error",
+        channel: snap.channel,
+        currentVersion: snap.currentVersion,
+        message: "Загрузка подписанного обновления доступна только в Desktop-приложении Windows.",
+        technicalDetails: null,
+        checkedAt: String(Math.floor(Date.now() / 1000)),
+      });
+      return;
+    }
+
+    try {
+      const res = await invoke<UpdaterDownloadResult>("updater_download");
+      if (res.cancelled) {
+        setUpdaterState(snap);
+      } else if (res.ok) {
+        setUpdaterState({
+          status: "ready_to_install",
+          channel: snap.channel,
+          currentVersion: snap.currentVersion,
+          availableVersion: res.version || snap.availableVersion,
+          downloadedBytes: res.downloaded_bytes,
+          notes: snap.notes,
+          checkedAt: snap.checkedAt,
+        });
+      } else {
+        setUpdaterState({
+          status: "error",
+          channel: snap.channel,
+          currentVersion: snap.currentVersion,
+          message: res.message,
+          technicalDetails: res.technical_details,
+          checkedAt: String(Math.floor(Date.now() / 1000)),
+        });
+      }
+    } catch (err) {
+      setUpdaterState({
+        status: "error",
+        channel: snap.channel,
+        currentVersion: snap.currentVersion,
+        message: "Загрузка обновления прервалась.",
+        technicalDetails: err instanceof Error ? err.message : String(err),
+        checkedAt: String(Math.floor(Date.now() / 1000)),
+      });
+    }
+  }, [updaterState]);
+
+  const cancelUpdateDownload = useCallback(async () => {
+    if (!isTauri()) return;
+    try {
+      await invoke<boolean>("updater_cancel_download");
+    } catch { /* */ }
+  }, []);
+
+  const installAndRestartUpdate = useCallback(async () => {
+    if (updaterState.status !== "ready_to_install") return;
+    const snap = updaterState;
+    setUpdaterState({
+      status: "installing",
+      channel: snap.channel,
+      currentVersion: snap.currentVersion,
+      availableVersion: snap.availableVersion,
+    });
+    if (!isTauri()) return;
+    try {
+      await invoke<void>("updater_install_and_restart");
+    } catch (err) {
+      setUpdaterState({
+        status: "error",
+        channel: snap.channel,
+        currentVersion: snap.currentVersion,
+        message: "Не удалось установить обновление. Попробуйте повторить.",
+        technicalDetails: err instanceof Error ? err.message : String(err),
+        checkedAt: String(Math.floor(Date.now() / 1000)),
+      });
+    }
+  }, [updaterState]);
+
+  const hasAvailableUpdate =
+    updaterState.status === "update_available" ||
+    updaterState.status === "ready_to_install" ||
+    updaterState.status === "downloading";
 
   useEffect(() => {
     if (isDemo) return;
@@ -272,12 +562,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const openRemoteModal = useCallback(() => setRemoteModalOpen(true), []);
 
-  const checkUpdate = useCallback(() => {
-    invoke<UpdateInfo>("check_github_update", { repo: githubRepo })
-      .then((res) => setUpdateInfo(res))
-      .catch(() => {});
-  }, [githubRepo]);
-
   const fetchOpggForEnemy = useCallback(
     (enemyId: string | null, role: RoleId) => {
       const request = ++opggRequestRef.current;
@@ -360,6 +644,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     selectTheme,
     tab,
     setTab,
+    mirrorSessionStatus,
+    setMirrorSessionStatus,
+    hasActiveDraft,
+    setHasActiveDraft,
     lcu,
     lcuError,
     isLive,
@@ -376,10 +664,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     openRemoteModal,
     updateModalOpen,
     setUpdateModalOpen,
-    githubRepo,
-    setGithubRepo,
-    updateInfo,
-    checkUpdate,
+    updateChannel,
+    setUpdateChannel,
+    updaterState,
+    hasAvailableUpdate,
+    checkForUpdates,
+    downloadUpdate,
+    cancelUpdateDownload,
+    installAndRestartUpdate,
     opggMatchups,
     opggGames,
     opggLiveActive,

@@ -9,6 +9,7 @@ import { LiveTab } from "./features/live/LiveTab";
 import { ClashTab } from "./features/clash/ClashTab";
 import { TrainingTab } from "./features/training/TrainingTab";
 import { PoolTab } from "./features/pool/PoolTab";
+import { MapMirrorWorkspace } from "./features/mapMirror/MapMirrorWorkspace";
 
 function AppShell() {
   const { th, tab, themeId } = useAppContext();
@@ -23,6 +24,7 @@ function AppShell() {
       <div className={`h-1 w-full ${th.topStripe} shrink-0`} />
       <Header />
       <DraftWorkspace active={tab === "DRAFT"} />
+      <MapMirrorWorkspace active={tab === "MIRROR"} />
       {tab === "LIVE" && <LiveTab />}
       {tab === "CLASH" && <ClashTab />}
       {tab === "TRAIN" && <TrainingTab />}

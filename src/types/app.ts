@@ -36,17 +36,9 @@ export interface RemoteInfo {
   token?: string;
 }
 
-export interface UpdateInfo {
-  has_update: boolean;
-  current_version: string;
-  latest_version: string;
-  download_url: string | null;
-  notes: string;
-  error: string | null;
-}
-
 export type ThemeId = "japan" | "pine" | "zaun" | "sakura" | "obsidian" | "demacia";
-export type TabId = "DRAFT" | "LIVE" | "CLASH" | "TRAIN" | "POOL";
+export type TabId = "DRAFT" | "LIVE" | "CLASH" | "TRAIN" | "POOL" | "MIRROR";
+export type MirrorNavStatus = "idle" | "starting" | "running" | "paused" | "error";
 
 export interface ThemeTokens {
   id: ThemeId;

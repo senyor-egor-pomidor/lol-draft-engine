@@ -1,0 +1,194 @@
+name: Release Windows x64 (Signed Updater)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v2.1.0 for Stable or v2.1.0-rc.2 for Beta)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-draft-release:
+    name: Build & Sign Windows x64 Installer + Updater
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag and update channel
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = "${{ github.ref_name }}"
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid SemVer tag format: $tag (expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N)"
+          }
+          $version = $tag.TrimStart('v')
+          $isPrerelease = $version.Contains('-')
+          $channel = if ($isPrerelease) { "beta" } else { "stable" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "prerelease=$($isPrerelease.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "channel=$channel" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Release tag: $tag | Version: $version | Channel: $channel | Prerelease: $isPrerelease"
+
+      - name: Verify signing secrets are configured (fail-closed)
+        shell: pwsh
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_KEY)) {
+            throw "Missing required secret TAURI_SIGNING_PRIVATE_KEY. See UPDATER_SETUP.md — unsigned releases are blocked."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:UPDATER_PUBKEY)) {
+            throw "Missing required secret TAURI_UPDATER_PUBKEY. See UPDATER_SETUP.md — signature verification cannot be disabled."
+          }
+          Write-Host "Signing secrets present (values masked)."
+
+      - name: Verify package version matches tag
+        shell: pwsh
+        run: |
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauri = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $expected = "${{ steps.meta.outputs.version }}"
+          if ($pkg -ne $expected -or $tauri -ne $expected) {
+            throw "Version mismatch: tag=$expected, package.json=$pkg, tauri.conf.json=$tauri"
+          }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies & run verification suite
+        shell: pwsh
+        run: |
+          npm.cmd ci
+          npm.cmd run build
+          node --test tests/*.test.mjs
+          cargo check --locked --manifest-path src-tauri/Cargo.toml
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Build signed Tauri 2 Windows x64 bundles
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+        run: |
+          $isPre = "${{ steps.meta.outputs.prerelease }}" -eq "true"
+          $bundles = if ($isPre) { "nsis" } else { "nsis,msi" }
+          npm.cmd run tauri -- build --target x86_64-pc-windows-msvc --bundles $bundles
+
+      - name: Collect signed artifacts, build latest.json and SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $version = "${{ steps.meta.outputs.version }}"
+          $repo = "${{ github.repository }}"
+          $outDir = "release-artifacts"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $nsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          $msiDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi"
+
+          $nsisExe = Get-ChildItem $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          $nsisSig = Get-ChildItem $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
+          $msiFile = if (Test-Path $msiDir) { Get-ChildItem $msiDir -Filter "*.msi" | Select-Object -First 1 } else { $null }
+
+          if (-not $nsisExe -or -not $nsisSig) {
+            throw "Expected signed NSIS installer and .sig artifact in $nsisDir"
+          }
+
+          $exeAssetName = ($nsisExe.Name -replace '\s+', '-')
+          $sigAssetName = "$exeAssetName.sig"
+          Copy-Item $nsisExe.FullName -Destination (Join-Path $outDir $exeAssetName)
+          Copy-Item $nsisSig.FullName -Destination (Join-Path $outDir $sigAssetName)
+          if ($msiFile) {
+            $msiAssetName = ($msiFile.Name -replace '\s+', '-')
+            Copy-Item $msiFile.FullName -Destination (Join-Path $outDir $msiAssetName)
+          }
+
+          $signatureText = (Get-Content $nsisSig.FullName -Raw).Trim()
+          $pubDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $notesFile = if (Test-Path "RELEASE_NOTES_2.1.md") { "RELEASE_NOTES_2.1.md" } else { "RELEASE_NOTES.md" }
+          $notesText = (Get-Content $notesFile -Raw).Trim()
+
+          $manifest = [ordered]@{
+            version = $version
+            notes = $notesText
+            pub_date = $pubDate
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $signatureText
+                url = "https://github.com/$repo/releases/download/$tag/$exeAssetName"
+                size = [int64]$nsisExe.Length
+              }
+            }
+          }
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path "$outDir/latest.json" -Encoding UTF8
+
+          $hashes = Get-ChildItem $outDir -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLower()
+            "$h  $($_.Name)"
+          }
+          $hashes | Set-Content -Path "$outDir/SHA256SUMS.txt" -Encoding ASCII
+
+          Write-Host "Prepared artifacts:"
+          Get-ChildItem $outDir | Select-Object Name, Length
+
+      - name: Publish Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $version = "${{ steps.meta.outputs.version }}"
+          $channel = "${{ steps.meta.outputs.channel }}"
+          $isPre = "${{ steps.meta.outputs.prerelease }}" -eq "true"
+          $notesFile = if (Test-Path "RELEASE_NOTES_2.1.md") { "RELEASE_NOTES_2.1.md" } else { "RELEASE_NOTES.md" }
+          $files = (Get-ChildItem "release-artifacts" -File).FullName
+
+          $args = @(
+            "release", "create", $tag,
+            "--draft",
+            "--title", "LoL Draft Engine $version",
+            "--notes-file", $notesFile
+          )
+          if ($isPre) {
+            $args += "--prerelease"
+          }
+          $args += $files
+          gh @args
+
+          if ($channel -eq "beta") {
+            Write-Host "Beta release drafted. After publishing $tag, sync release-artifacts/latest.json to the rolling 'beta' prerelease tag so Beta subscribers receive it without affecting Stable."
+          } else {
+            Write-Host "Stable release drafted. Once published as Latest Release, Stable subscribers will automatically discover latest.json."
+          }

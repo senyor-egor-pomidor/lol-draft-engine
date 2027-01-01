@@ -102,7 +102,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
         run: |
-          npm.cmd run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis,msi
+          $isPre = "${{ steps.meta.outputs.prerelease }}" -eq "true"
+          $bundles = if ($isPre) { "nsis" } else { "nsis,msi" }
+          npm.cmd run tauri -- build --target x86_64-pc-windows-msvc --bundles $bundles
 
       - name: Collect signed artifacts, build latest.json and SHA256SUMS.txt
         shell: pwsh
@@ -118,16 +120,19 @@ jobs:
 
           $nsisExe = Get-ChildItem $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
           $nsisSig = Get-ChildItem $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
-          $msiFile = Get-ChildItem $msiDir -Filter "*.msi" | Select-Object -First 1
+          $msiFile = if (Test-Path $msiDir) { Get-ChildItem $msiDir -Filter "*.msi" | Select-Object -First 1 } else { $null }
 
           if (-not $nsisExe -or -not $nsisSig) {
             throw "Expected signed NSIS installer and .sig artifact in $nsisDir"
           }
 
-          Copy-Item $nsisExe.FullName -Destination $outDir
-          Copy-Item $nsisSig.FullName -Destination $outDir
+          $exeAssetName = ($nsisExe.Name -replace '\s+', '-')
+          $sigAssetName = "$exeAssetName.sig"
+          Copy-Item $nsisExe.FullName -Destination (Join-Path $outDir $exeAssetName)
+          Copy-Item $nsisSig.FullName -Destination (Join-Path $outDir $sigAssetName)
           if ($msiFile) {
-            Copy-Item $msiFile.FullName -Destination $outDir
+            $msiAssetName = ($msiFile.Name -replace '\s+', '-')
+            Copy-Item $msiFile.FullName -Destination (Join-Path $outDir $msiAssetName)
           }
 
           $signatureText = (Get-Content $nsisSig.FullName -Raw).Trim()
@@ -142,7 +147,7 @@ jobs:
             platforms = [ordered]@{
               "windows-x86_64" = [ordered]@{
                 signature = $signatureText
-                url = "https://github.com/$repo/releases/download/$tag/$($nsisExe.Name)"
+                url = "https://github.com/$repo/releases/download/$tag/$exeAssetName"
                 size = [int64]$nsisExe.Length
               }
             }
